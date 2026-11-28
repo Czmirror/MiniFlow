@@ -26,4 +26,26 @@ lint未整備とCI自動E2E未導入は従来の検証の穴。監査は今回�
 
 通常buildは負荷分散のため初回を手動中断（130）し、単独再実行では成功した。Web実imageではNext/Reactのライセンス文がstandaloneで省略されていたため、build依存のLICENSE/LICENCE/NOTICE/COPYING系ファイルを元path・内容のまま最終imageへ残すよう組立を修正した。独立レビューの指摘に合わせ、コピー失敗がfind/buildの失敗へ伝わる形に修正した。
 
-通常の本番buildも成功した。最初のbuildは高負荷のため自分の処理を中断し、後で単独再実行した記録を区別する。API imageはsha256:2597f54154b8019009dd5a97ad3008cbdc2c48ce964e5d4fc1e1b54724b50f9c、Web imageはsha256:14408d70fdc877e42c883cb35a7a2b714560e043d8c63c9f0e5462ff5d9f7cda。対象source revisionはc5f904e。Prisma CLI/Client6.19.3、Fastify5.12.8、JWT10.2.9、Effect3.22.1がAPI imageに入ることを確認した。Webのライセンス文186ファイルはbuild側の元ファイルと内容が一致し、最終imageもpathと内容が一致した。[ライセンス確認](license-evidence.json)。
+API imageはsha256:2597f54154b8019009dd5a97ad3008cbdc2c48ce964e5d4fc1e1b54724b50f9c、Web imageはsha256:14408d70fdc877e42c883cb35a7a2b714560e043d8c63c9f0e5462ff5d9f7cda。対象source revisionはc5f904e。Prisma CLI/Client6.19.3、Fastify5.12.8、JWT10.2.9、Effect3.22.1がAPI imageに入ることを確認した。Webのライセンス文186ファイルはbuild側の元ファイルと内容が一致し、最終imageもpathと内容が一致した。[ライセンス確認](license-evidence.json)。
+
+最終Web image内でもNext15.5.29とPostCSS8.5.23を確認した。[HTTPS応答](http-result.json)はHTML200/no-cache/noindex、静的7件200/immutable、匿名API401/no-store。通常buildのrewritesは空で、Railway向け接続設定が通常buildへ漏れていない。文体検査315ファイル、秘密検査329ファイル、設定検証、差分の空白検査が成功した。
+
+PR34の[GitHub Actions](https://github.com/Czmirror/MiniFlow/actions/runs/46172409070)はd7eef1dで成功した。標準Runnerで型検査、並列415テスト、本番build、文体・秘密検査がすべて成功した。手元の並列timeoutの記録は削除せず、CIでの再現結果と区別する。
+
+## 実ブラウザと実DB
+
+`node tests/e2e/containerWorkflow.mjs /private/tmp/miniflow-e2e-tools /private/tmp/miniflow-security-e2e`で23項目すべて成功した。[ブラウザ結果](e2e-result.json)と[SQL照合](sql-result.json)を保存した。Chrome158.0.8127.37、Playwright1.65.1、固定localhost HTTPS、Railway用内部接続設定を入れたWeb/API Docker、PostgreSQL16の使い捨てtmpfsが対象。既存9migrationと架空4ユーザーを投入した。試験用ツールの置き場にPlaywrightが無い初回は開始前に失敗したため、隔離先へ導入してから実行した。
+
+申請作成、差し戻し、修正・再提出、同じ承認者の最終承認、別チーム拒否、API再起動後の保持、ユーザー管理、所属・ロール反映、無効化、本人情報・言語、パスワード変更・旧セッション失効を確認した。SQLはApproved/version7、判断履歴2件、判断者1人。123件のAPI応答がno-storeで、不足0件。画面例外0件、期待したHTTP拒否16件。承認済みの画面も目視し、本文・2件の履歴・完了案内の表示に崩れは見られなかった。UI変更はなく、新しい設計図は作成していない。
+
+APIのerror/fatalログは0件。既存Fastify警告FSTDEP023は起動ごとに出る。意図したAPI再起動中、復旧待ちの本人情報確認ではWebに一時的なECONNREFUSEDが出る。重複したstack表示を含む24箇所で、24種類の障害という意味ではない。復旧後の状態保持と後続操作は成功した。性能測定、公開先DNS/TLS、複数ブラウザ、実Railwayへの適用は未検証。
+
+## レビューと残課題
+
+独立AIレビューは依存・セキュリティ・ライセンス・文書・試験を照合した。途中の状態表記とコピー失敗の伝播を修正し、再build・内容照合・E2Eを実施した。自己レビューでも業務ロジック、DB定義、認可、検証基準の変更がないことを確認した。PRの自動AIレビューもd7eef1dでは指摘なし。AIレビューは人間の承認とは扱わず、通常PRでHumanReview待ちとする。
+
+残課題はHigh1件と、OS/base imageの監査、公開先の設定・実DB適用・TLS検証、自動E2EのCI連携、既存lint未整備。次はPrisma上流での修正取り込みと運用CLI分離案を比較し、残る依存リスクを処理してから公開設定へ進む。無料枠の条件や実公開の可否を今回変更していない。新migration・public API変更はなし。人が確認するのは残存Highを含むPR差分で、追加の設定作業はこのPRでは依頼しない。
+
+試験終了後に専用Composeを停止・削除し、tmpfsの試験DBとローカルTLS用の鍵・証明書を破棄した。元workspaceの既存変更は触っていない。
+
+最終追記の独立レビューでは検証ファイル数の古い記録を指摘され、最終値315/329へ修正した。その他の追加指摘はなかった。
