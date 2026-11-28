@@ -10,3 +10,5 @@
 | WFT4 | WC4/WC5 | 同一Origin /apiから既存22項目を実ブラウザで確認し、SQL保存も照合 | 成功 |
 
 TLSは固定localhostの自己署名証明書を隔離contextだけで許容する。公開DNS/TLS、複数ブラウザ、性能目標は未検証。結果は[作業記録](../../work/preview-web-container/result.md)へ残す。
+
+WFT5（WC7）セキュリティ依存更新時の追加確認: 最終imageのthird-party-licensesにNext/Reactのライセンス文があり、build側の元ファイルと内容が同じであることを照合する。結果は検証中。

@@ -14,3 +14,5 @@ Web画面を公開先へ運べる成果物として作り、ホストの開発�
 `MINIFLOW_STANDALONE=1`はDocker buildだけで指定する内部の出力切替。PORT/HOSTNAMEはNode serverの待受設定で、コンテナの既定は3000/0.0.0.0。Docker Webは[同一Origin接続](same-origin-preview.md)で/apiを内部APIへ転送する。TLS入口は配信先で別途必要。今回のTLSはローカル試験専用で、実公開証明書の検証ではない。
 
 2026-11-25作成。[計画](../work/preview-web-container/plan.md)、[機能試験](../tests/functional/web-container.md)。
+
+2026-11-29追記（WC7）: standaloneの実行に必要な依存の表示文を省略しないよう、buildで導入した依存のLICENSE/NOTICE/COPYING系ファイルを、内容と元pathを維持して最終imageの/app/third-party-licensesへ同梱する。実行時の外部取得は行わない。

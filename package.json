@@ -24,5 +24,11 @@
   },
   "engines": {
     "node": ">=22.12.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "next@15.5.29>postcss": "8.5.23",
+      "@prisma/config@6.19.3>effect": "3.22.1"
+    }
   }
 }
