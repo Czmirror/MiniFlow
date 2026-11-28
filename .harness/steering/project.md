@@ -251,4 +251,4 @@ Do NOT implement:
 
 ## 公開前の依存監査
 
-- 2026-11-29のmain d46b5a5で本番依存監査にcritical6/high42/moderate27/low4の検出。攻撃成立の確認とは区別する。結果と更新候補は`docs/work/public-security-review/`。修正・再評価前に公開設定を適用しない。
+- 2026-11-29のmain d46b5a5で本番依存監査にcritical6/high42/moderate27/low4の検出。攻撃成立の確認とは区別する。結果と更新候補は`docs/work/public-security-review/`。同じメジャー内の修正後はHigh1件（deepmerge-ts7）が残る。成立条件の調査は同directoryのremaining.md。修正・再評価前に公開設定を適用しない。

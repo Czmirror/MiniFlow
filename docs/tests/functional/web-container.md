@@ -11,4 +11,10 @@
 
 TLSは固定localhostの自己署名証明書を隔離contextだけで許容する。公開DNS/TLS、複数ブラウザ、性能目標は未検証。結果は[作業記録](../../work/preview-web-container/result.md)へ残す。
 
-WFT5（WC7）セキュリティ依存更新時の追加確認: 最終imageのthird-party-licensesにNext/Reactのライセンス文があり、build側の元ファイルと内容が同じであることを照合する。結果は検証中。
+WFT5（WC7）2026-11-29の追加確認。実施者AI、依存更新後の最終imageを対象とする。
+
+| ケース | 条件 | 操作と期待結果 | 結果 |
+| --- | --- | --- | --- |
+| WFT5 | WC7 | third-party-licensesのNext/React等をbuild側の元ファイルと照合し、path・内容が同じである | 成功。186ファイルのpath・内容が一致。[証拠](../../work/public-security-review/license-evidence.json) |
+
+WFT5の186ファイルの照合結果は[依存更新の検証](../../work/public-security-review/license-evidence.json)に記録する。
