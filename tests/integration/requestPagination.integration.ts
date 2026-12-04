@@ -1,7 +1,7 @@
 /** 明示承認された使い捨てPostgreSQLだけで、Prismaの件数境界と同時刻のページ順を確認する。通常testからは起動しない。 */
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { PrismaClient } from "../../apps/api/node_modules/@prisma/client";
+import { createPrismaClient } from "../../apps/api/src/infrastructure/db/createPrismaClient";
 import { PrismaRequestRepository } from "../../apps/api/src/infrastructure/repositories/PrismaRequestRepository";
 
 async function main() {
@@ -9,7 +9,7 @@ async function main() {
   if (!raw) throw new Error("explicit disposable database URL required");
   const url = new URL(raw);
   if (url.hostname !== "127.0.0.1" || url.pathname !== "/miniflow_pagination_check" || url.username !== "miniflow_pagination") throw new Error("isolated pagination database guard rejected target");
-  const prisma = new PrismaClient({ datasourceUrl: raw, log: [] });
+  const prisma = createPrismaClient(raw);
   const repo = new PrismaRequestRepository(prisma);
   const actorId = randomUUID();
   try {

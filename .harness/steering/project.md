@@ -252,3 +252,8 @@ Do NOT implement:
 ## 公開前の依存監査
 
 - 2026-11-29のmain d46b5a5で本番依存監査にcritical6/high42/moderate27/low4の検出。攻撃成立の確認とは区別する。結果と更新候補は`docs/work/public-security-review/`。同じメジャー内の修正後はHigh1件（deepmerge-ts7）が残る。成立条件の調査は同directoryのremaining.md。修正・再評価前に公開設定を適用しない。
+
+## Prisma7の公開前更新
+
+- Clientの生成先はapps/api/src/generated/prismaで、Git管理せず明示生成する。infrastructure/db/createPrismaClient.tsはAPI・管理CLI・隔離DB試験が共有するアダプターの組立を担う。prisma.config.tsはCLIの接続設定を持つ。
+- 計画・検証・公開の支障一覧はdocs/work/prisma7-security/。本番依存の監査と全依存の監査、DB互換性の未検証を区別する。

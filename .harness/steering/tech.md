@@ -2,7 +2,7 @@
 
 - pnpm 10.6.3のworkspace。Node.jsはHarnessとViteのため22.12以上を使用する。
 - apps/web: Next.js 15（セキュリティ更新後の実行版15.5.29）、React 19、TypeScript。
-- apps/api: Fastify 5、Prisma 6、PostgreSQL、TypeScript。
+- apps/api: Fastify 5、Prisma 7、PostgreSQL、TypeScript。
 - packages/shared: 共有型。tests/**/*.spec.ts: Vitestによる既存テスト。
 - 検証コマンド: pnpm typecheck（workspaceとroot/tests）、pnpm test、pnpm build。
 - ルートにVitest 3.2.7系、TypeScript 5.9.3系、@types/node 24系を直接宣言し、pnpm-lock.yamlで解決版を固定する。

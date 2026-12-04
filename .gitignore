@@ -30,3 +30,6 @@ build/
 # AI
 .ai-context
 .harness/reports/
+
+# Prisma Client is generated explicitly before typecheck/build.
+apps/api/src/generated/

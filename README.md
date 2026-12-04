@@ -45,7 +45,7 @@ TypeScriptのモノレポで、業務ルール、ユースケース、DB・HTTP�
 | --- | --- |
 | フロントエンド | Next.js 15、React 19、TypeScript |
 | API | Fastify 5、TypeScript |
-| データベース | PostgreSQL 16、Prisma 6 |
+| データベース | PostgreSQL 16、Prisma 7 |
 | テスト | Vitest、実HTTPとメモリ保存先を使う試験、専用PostgreSQLでの明示実行試験 |
 | 開発環境 | Node.js 22.12以上、pnpm 10.6.3、Docker Compose |
 
