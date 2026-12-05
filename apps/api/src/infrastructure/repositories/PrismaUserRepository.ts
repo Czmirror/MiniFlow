@@ -1,7 +1,7 @@
 import type { UserRepository } from "../../application/ports/UserRepository.js";
 import { User } from "../../domain/user/User.js";
 import type { UserRole } from "../../domain/user/User.js";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "../../generated/prisma/client.js";
 
 /**
  * User persistence stays separate from workflow persistence so auth changes do

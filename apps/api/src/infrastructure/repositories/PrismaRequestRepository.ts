@@ -1,6 +1,6 @@
 /** 申請のPrisma保存を担う。全更新は取得versionで競合を検知し、決定履歴は状態と同じtransactionへ保存する。 */
 import { StateConflictError } from "../../domain/errors/StateConflictError.js";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import type { RequestRepository, NormalizedListRequestsInput } from "../../application/ports/RequestRepository.js";
 import type { RequestSummary } from "@miniflow/shared";
 import { Approval } from "../../domain/request/Approval.js";

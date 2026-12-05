@@ -1,7 +1,7 @@
 /** 明示起動専用。承認された使い捨てPostgreSQLで本番usecase/repositoryの競合とrollbackを検証する。既存DBへは接続しない。 */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "../../apps/api/node_modules/@prisma/client";
+import { createPrismaClient } from "../../apps/api/src/infrastructure/db/createPrismaClient";
 import { Request } from "../../apps/api/src/domain/request/Request";
 import { PrismaRequestRepository } from "../../apps/api/src/infrastructure/repositories/PrismaRequestRepository";
 import type { RequestRepository } from "../../apps/api/src/application/ports/RequestRepository";
@@ -29,7 +29,7 @@ async function main() {
   if (!raw) throw new Error("explicit isolated test database URL is required");
   const url = new URL(raw);
   if (url.hostname !== "127.0.0.1" || url.pathname !== "/miniflow_stage3_test" || url.username !== "miniflow_test") throw new Error("isolated test database guard rejected target");
-  const prisma = new PrismaClient({ datasourceUrl: raw, log: [] });
+  const prisma = createPrismaClient(raw);
   const repo = new PrismaRequestRepository(prisma);
   let passed = 0;
   async function seed(pending = false) {

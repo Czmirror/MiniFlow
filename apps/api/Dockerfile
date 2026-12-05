@@ -15,12 +15,15 @@ RUN pnpm install --filter @miniflow/api... --frozen-lockfile --ignore-scripts
 COPY apps/api/src apps/api/src
 COPY apps/api/tsconfig.json apps/api/tsconfig.json
 COPY apps/api/prisma apps/api/prisma
+COPY apps/api/prisma.config.ts apps/api/prisma.config.ts
 COPY packages/shared/src packages/shared/src
 COPY packages/shared/tsconfig.json packages/shared/tsconfig.json
 RUN pnpm db:generate && pnpm --filter @miniflow/api build
-# workspace設定を変更せず本番依存だけを分離し、分離先でPrisma Clientを生成する。
-RUN pnpm --filter @miniflow/api deploy --legacy --prod --ignore-scripts /out \
-  && node /out/node_modules/prisma/build/index.js generate --schema=/out/prisma/schema.prisma
+# workspace設定を変更せず本番依存だけを分離する。Clientはsrcからdistへコンパイル済み。
+RUN pnpm --filter @miniflow/api deploy --legacy --prod --ignore-scripts /out
+# 分離後の依存にもCLIのschema engineを用意し、非root起動時の取得を避ける。
+# ここで生成するTSは実行用に使わず、APIは上でコンパイルしたdistを使う。
+RUN cd /out && node node_modules/prisma/build/index.js generate
 
 FROM base AS runtime
 WORKDIR /app
@@ -29,6 +32,7 @@ COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./package.json
 # 承認後の明示的なDB更新に使う。通常起動とbuildでは適用しない。
 COPY --from=build /out/prisma ./prisma
+COPY --from=build /out/prisma.config.ts ./prisma.config.ts
 COPY --from=build /build/apps/api/dist ./dist
 USER node
 EXPOSE 3001

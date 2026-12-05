@@ -3,7 +3,7 @@
  * 空の試験DBに架空ユーザーを作り、API終了時にDB接続を閉じる。
  * 既存の環境変数や.envから接続先を読み込まず、migrationは起動手順で適用する。
  */
-import { PrismaClient } from "../../apps/api/node_modules/@prisma/client";
+import { createPrismaClient } from "../../apps/api/src/infrastructure/db/createPrismaClient";
 import { createHttpServer } from "../../apps/api/src/presentation/http/createHttpServer";
 import { getEnv } from "../../apps/api/src/infrastructure/config/env";
 import { PrismaUserRepository } from "../../apps/api/src/infrastructure/repositories/PrismaUserRepository";
@@ -12,7 +12,7 @@ import { seedTestUsers, userIds } from "./http";
 
 async function main() {
   const databaseUrl = "postgresql://miniflow_browser_test@127.0.0.1:55439/miniflow_browser_test";
-  const prisma = new PrismaClient({ datasourceUrl: databaseUrl, log: [] });
+  const prisma = createPrismaClient(databaseUrl);
   try {
     const users = new PrismaUserRepository(prisma);
     // 初期化済みのDBへの重複投入を避け、API再起動後も申請・判断履歴を確認できるようにする。

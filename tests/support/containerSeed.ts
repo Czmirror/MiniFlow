@@ -1,9 +1,9 @@
 /** 固定の使い捨てDBへ架空ユーザーを投入する。既存環境変数は使わず、初期化済みなら拒否する。 */
-import { PrismaClient } from "../../apps/api/node_modules/@prisma/client";
+import { createPrismaClient } from "../../apps/api/src/infrastructure/db/createPrismaClient";
 import { PrismaUserRepository } from "../../apps/api/src/infrastructure/repositories/PrismaUserRepository";
 import { seedTestUsers, userIds } from "./http";
 
-const prisma = new PrismaClient({ datasourceUrl: "postgresql://miniflow_container_test@127.0.0.1:55449/miniflow_container_test", log: [] });
+const prisma = createPrismaClient("postgresql://miniflow_container_test@127.0.0.1:55449/miniflow_container_test");
 try {
   if (await prisma.userRecord.count() !== 0 || await prisma.requestRecord.count() !== 0) {
     throw new Error("container E2E database must be empty");

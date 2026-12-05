@@ -29,3 +29,7 @@ packages/shared/**
 **/.git
 **/.harness
 **/tests
+
+# Generate the platform-independent Client from the checked-in schema.
+apps/api/src/generated/
+!apps/api/prisma.config.ts
