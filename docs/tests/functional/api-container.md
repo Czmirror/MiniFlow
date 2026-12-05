@@ -15,3 +15,13 @@
 実施: AI、2026-11-23、Docker Desktop/Linux arm64。詳細と初回失敗・修正は作業結果を参照。
 
 2026-11-27追加: FT6（AC5）は、同じ最終imageのPrisma CLI版、9migration/schemaの存在、非root実行と通常CMDを照合する。結果は成功（AI、2026-11-27、Linux arm64、image 25ec5d2b）。非rootUID1000・読取専用・通信なしで6.19.2が起動し、schemaと9件のmigration、通常CMDを照合した。Prismaの任意peer依存のTypeScriptは同梱される。DB適用は別途個別承認後に行い、同梱確認だけで適用成功としない。
+
+2026-12-04のPrisma7更新の確認は[作業結果](../../work/prisma7-security/result.md)に分けて記録する。
+
+| ケース | 条件 | 手順と期待結果 | 結果 |
+| --- | --- | --- | --- |
+| FT7 | AC6 | DB URLなしでClient生成・型検査・buildが成功し、生成済みClientとCLI設定が最終imageへ含まれる | 成功 |
+| FT8 | AC4/AC6 | 通信を禁止した最終imageでCLI版と設定不足の拒否を確認し、DB書込なしで未認証APIが401となる | 成功 |
+| FT9 | AC6 | Node標準の--env-fileで架空URLをCLIへ渡す。通信禁止のimageでmigrate statusが設定不足ではなく到達不能P1001となり、DB書込を行わない | 成功 |
+
+FT9は2026-12-05にAIが既存の検証済みLinux arm64 imageで実施した。DB適用や接続成功の証拠ではない。APIの自動.env読込は追加しない。

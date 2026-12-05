@@ -171,6 +171,8 @@ Docker Webの既定`/api`は本番Webのrewritesで内部APIへ届く。転送�
 
 ## コンテナからDB更新を明示実行する
 
+Prisma 7のCLIは`.env`を自動で読み込まない。コンテナでは接続先の`DATABASE_URL`を実行環境に注入する。ローカルで`apps/api/.env`を使う場合だけ、対象DBへの個別承認後にrepository rootから`pnpm --filter @miniflow/api exec node --env-file=.env node_modules/prisma/build/index.js migrate deploy`と明示する。Node.jsは既存のプロセス環境変数をファイルより優先するため、別DB向けの設定を引き継がないよう確認する。ファイルの内容や接続URLを表示して確認しない。
+
 API imageは既存Prisma CLI、schema、9件のmigrationを同梱する。通常のAPI起動やimageのbuildではDB更新を行わない。対象環境・DB・schema・既存データ・復旧方法を照合し、個別承認を受けた後にだけ、対象APIコンテナ内の/appで`node node_modules/prisma/build/index.js migrate deploy --schema=prisma/schema.prisma`を実行する。接続先は実行環境のDATABASE_URLを使い、引数・ログ・チャットへ実値を書かない。
 
 起動時にpnpm/npmを取得したり、Prismaのファイルをダウンロードしたりする手順は使わない。必要な実行ファイルはbuild時に揃え、非root・読取専用・通信なしの版確認で照合する。`migrate dev`や`db push`を公開DBへ使わず、実行権限を持つ人が失敗内容と適用状況を確認する。既存DBをresetせず、失敗時は公開を止めて前進修正を検討する。

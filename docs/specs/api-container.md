@@ -11,3 +11,5 @@
 
 接続先DBの存在・証明書・認証は運用環境で別途確認する。[本番設定](preview-config.md)の契約は維持する。
 関連: [計画](../work/preview-api-container/plan.md)、[機能試験](../tests/functional/api-container.md)。2026-11-23作成。
+
+2026-12-04追記（AC6）: Prisma7のClientはsrc/generated/prismaへ明示生成し、APIと同じTypeScript buildでdist/generated/prismaへ出力する。schemaのモデルと既存9migrationは維持する。CLI用prisma.config.tsを同梱し、DB URLは実行環境だけから受け取る。DB URLなしのClient生成は成功し、DB操作にURLが無い場合は失敗する。
