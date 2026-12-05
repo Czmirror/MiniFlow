@@ -42,3 +42,26 @@ Docker Desktop/Linux arm64、Node22.23.5で確認した。最終imageは`sha256:
 実DBの競合・ページング試験と23項目E2Eは今回のDB非変更の承認に含まれず未実施。使い捨てDBに限定した追加承認を会話で質問中である。既存のDB・公開先へは書き込まない。承認後は隔離先・空のDB・既存9migrationを照合し、競合試験と実ブラウザE2E、保存状態を確認する必要がある。人間による画面確認は今回なし。Unity/Godot向けRuntime verificationは対象stack外である。
 
 状態は実DB互換性の確認待ち（Blocked）。通常PRで差分を共有しても、DB試験の証拠が揃うまでmergeしない。次の優先項目はこの互換性確認で、その後はログイン試行制限とデモデータ復旧を別のレビュー可能な変更として扱う。
+
+## 2026-12-05: 開発用ツールの脆弱性を修正
+
+利用者の業務機能や画面は変更していない。人間の追加承認に基づきVitestを4.1.12へ更新し、開発用ツールのCritical2件とModerate3件を解消した。Prisma CLIの接続設定について、PR35のレビュー指摘に対応して手順を修正した。実DB互換性確認は引き続き承認待ちであり、merge・公開は行わない。
+
+対象はhead094dbb2からの追加差分。Vitest本体と関連する間接依存だけを入れ替え、testファイル、期待値、除外設定、監査閾値、既存CI/Profileは変更していない。旧tinypool依存はlockfileから除去された。公式移行ガイドとnpm metadataを確認し、5系まで上げず、承認された修正済み4.1.12に固定した。Vite7.3.7とローカル試験API用vite-node3.2.4は維持した。
+
+| 条件 | 結果と証拠 |
+| --- | --- |
+| V1 依存更新 | 成功。自動lifecycleを止めたpnpm installでVitest4.1.12へ更新。全依存は371件から367件へ減少し、本番271件は維持 |
+| V2 既存検証 | pnpm testで33ファイル415件成功。pnpm typecheck、pnpm build、文体・秘密検査も成功。testソースとVitest設定に差分なし。lintは既存の未整備のため未実施 |
+| V3 監査 | 本番は全重大度0件。全依存はCritical/High/Moderate0件、Low1件。監査は全依存側が終了コード1であり、成功扱いにしない。audit-prod-20261205.json / audit-all-20261205.jsonを参照 |
+| V4 CLI手順 | README/runbookにNode標準の--env-fileと既存プロセス環境変数の優先を明記。FT9成功。新しいdotenv依存・自動読込は追加していない |
+
+FT9では前日の最終image `f382110d`を非root・読取専用・通信禁止で使い、架空URLだけの一時envfileを読取専用mountした。`node --env-file=/tmp/fixture.env node_modules/prisma/build/index.js migrate status`はschema/configを読み、架空接続先127.0.0.1:1に対してP1001・終了コード1となった。設定不足との違いを確認しただけで、migration適用・DB投入は実施していない。imageのコードと本番依存は今回変えていないため再buildしていない。
+
+残るLowはesbuild0.27.3のWindows開発serverでの任意ファイル読取で、修正は0.28.1以上。今回のmacOS検証や公開予定のLinuxで攻撃成立を確認したという意味ではない。開発serverを公開せず、上流の追随と更新は別の限定した変更で扱う。npm監査はOS/base imageを含まない。既存Fastify FSTDEP023警告は残り、監査実行時にはpnpmのDEP0169警告も出た。
+
+自己レビューではV1〜V4とlockfileを照合した。新たな関数や層は追加せず、ORMの組立・CLI・業務処理の責務は維持した。今回の手順修正に実際の秘密ファイルは使っていない。人間による画面確認と実DB/E2Eは未実施。次の優先項目は引き続き実DB互換性確認である。
+
+別のAIによる独立追加レビューはSecurity/Tests/Docs and commentsで確定不具合なし。manifest/lockの一致、tinypoolの除去、vite-nodeの維持、試験・基準の不変更、CLIの実行directoryを照合した。AIレビューは人間の承認ではない。今回のローカル検証はProfileの計画を確認して各必須項目を個別に実行し、Runner一括実行の成功とは表現しない。GitHub CIはpush後の対象headで別途確認する。
+
+公式根拠: [Vitest4移行](https://v4.vitest.dev/guide/migration.html)、[tinypoolのCritical](https://github.com/advisories/GHSA-85c8-ppgw-ccpr)、[Vitestの修正対象](https://github.com/advisories/GHSA-qxg6-89mg-rqv8)、[Prisma7の環境変数](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7#environment-variables)。元の検証時の記録は上に残し、12月4日の監査を今回の最新結果へ書き換えていない。

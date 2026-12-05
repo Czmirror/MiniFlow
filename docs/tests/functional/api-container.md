@@ -22,3 +22,6 @@
 | --- | --- | --- | --- |
 | FT7 | AC6 | DB URLなしでClient生成・型検査・buildが成功し、生成済みClientとCLI設定が最終imageへ含まれる | 成功 |
 | FT8 | AC4/AC6 | 通信を禁止した最終imageでCLI版と設定不足の拒否を確認し、DB書込なしで未認証APIが401となる | 成功 |
+| FT9 | AC6 | Node標準の--env-fileで架空URLをCLIへ渡す。通信禁止のimageでmigrate statusが設定不足ではなく到達不能P1001となり、DB書込を行わない | 成功 |
+
+FT9は2026-12-05にAIが既存の検証済みLinux arm64 imageで実施した。DB適用や接続成功の証拠ではない。APIの自動.env読込は追加しない。

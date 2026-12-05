@@ -135,7 +135,7 @@ cp apps/web/.env.example apps/web/.env.local
 ```
 
 APIを起動するプロセスに`JWT_SECRET`と`DATABASE_URL`を設定します。`JWT_SECRET`は例の値をそのまま使わず、自分の開発環境用に用意し、Git・コマンド引数・共有ログへ記載しないでください。ファイルをコピーするだけで、APIプロセスへの環境変数の設定が済んだとは扱いません。
-Prisma用の接続設定とAPIプロセスの`DATABASE_URL`は、同じ開発用DBへ向けます。Webの`NEXT_PUBLIC_API_BASE_URL`には公開可能なAPIのURLだけを設定します。
+Prisma CLIを実行するプロセスにも`DATABASE_URL`を設定し、APIと同じ開発用DBへ向けます。Prisma 7のCLIは`.env`を自動では読み込みません。下のローカル手順ではNode.jsの`--env-file`で`apps/api/.env`を明示的に読み込みます。すでにプロセスへ設定した環境変数がある場合は、ファイルよりそちらが優先されるため、接続先を確認してください。Webの`NEXT_PUBLIC_API_BASE_URL`には公開可能なAPIのURLだけを設定します。
 
 | ローカル既定値 | 接続先 |
 | --- | --- |
@@ -155,7 +155,7 @@ docker compose up -d
 接続先を確認した新規の開発用DBへ、既存migrationを適用します。
 
 ```sh
-pnpm --filter @miniflow/api exec prisma migrate deploy
+pnpm --filter @miniflow/api exec node --env-file=.env node_modules/prisma/build/index.js migrate deploy
 ```
 
 migrationはDBの構造を変更します。既存・共有DBでは、バックアップなどを含む[適用手順](docs/runbook.md#sessionversion-migration)を先に確認してください。
