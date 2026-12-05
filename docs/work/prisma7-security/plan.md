@@ -47,3 +47,14 @@ Prisma 7のアダプターで接続プール・timeout・SQLエラーの扱い�
 依存更新と既存手順の修正なので新たな機能仕様書は作らず、既存のAPIコンテナ試験と作業結果へ確認を追記する。テストロジックが変わらなければ形式だけの単体testは追加しない。既存のvite-nodeはローカル試験API用の別入口であり、今回のVitest更新で不要になると推測して削除しない。
 
 同じ公開前の依存対策なので別PRを増やさず、既存PR35のbranchへ追加する。基点とremoteのheadは094dbb2で一致し、mainは9be8394から更新なし。元workspaceの未commit変更は保護する。追加のDB承認と実DB試験がない限り、P4のマージ保留を維持する。
+
+## 2026-12-06の実DB確認
+
+前の完了報告で「次は専用の使い捨てDBで互換性を確認。このDBへの投入だけ追加承認待ち」と提示し、人間から「次進めてください」と指示を得た。この回答を、提示した専用の使い捨てDBへの投入・試験・終了時破棄の承認として扱う。既存DB・Railway・課金変更には広げない。PRの条件付きmergeは以前の会話の承認を引き継ぐ。
+
+- D1: bb9bb2bの既存競合7シナリオとページ境界0/20/21/40/41件を、今回新規のtmpfs PostgreSQL16だけで確認する。専用container miniflow-prisma7-dbcheck-20261206、loopback55459、DB miniflow_stage3_test / miniflow_pagination_checkと各試験専用roleを使う。既存9migrationだけを適用し、既存DB・volumeをresetしない。schemaはpublic、投入は既存scriptの架空fixtureだけである。
+- D2: 既存container.compose.ymlとrailway.compose.ymlを使い、今回空から作るminiflow-container-e2eだけで既存9migrationと架空4ユーザーを投入する。DBはloopback55449・miniflow_container_test・tmpfs、Webは43152、試験TLS入口は43150。管理操作は架空ユーザー1件を追加する。既存project/portが使われていれば操作せず原因を調べる。
+- D3: 既存23項目E2EをChromeの新規profileで実行し、SQLでApproved/version7/判断2件/承認者1人、本人設定・管理変更を照合する。Playwright1.65.1は専用一時directoryへ公式npmから取得し、lifecycle・audit・fundを止める。新たなブラウザbinaryは入れず、固定localhost以外の通信をdriverで拒否する。試験用自己署名証明書だけを一時作成し、OSや個人profileの信頼設定を変更しない。
+- D4: 終了時に今回作成したcontainer/projectだけを停止・削除し、tmpfs DBと試験証明書を破棄する。成功時は証拠と公開前の残課題を更新し、独立レビュー・CI・未解決threadを確認後、PR35をmergeする。失敗時は原因を調べ、互換性を直して検証するまでmergeしない。
+
+新機能やmigrationを追加しないため仕様書は新設せず、既存試験仕様を参照する。試験中は今回の一時DBだけを専有し、lock・停止の影響は試験内に限定する。復旧は同じ空のtmpfsからの再作成で、既存データの削除やrollbackは行わない。実公開先のTLS・接続プール規模・性能は別確認である。

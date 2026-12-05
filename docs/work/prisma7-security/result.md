@@ -1,5 +1,7 @@
 # Prisma更新の実施結果
 
+最新の確認は末尾の「2026-12-06: 実DB互換性と本番E2E」を参照する。以下の未実施・承認待ちの記載は、それぞれの日付時点の記録である。
+
 利用者向けの画面や業務機能は変更していない。
 公開前の本番依存に残ったHigh脆弱性を解消するため、Prismaを安定7系へ更新した。
 実DB試験とE2Eは未実施のため、この変更はまだマージ可能とは判断しない。
@@ -65,3 +67,33 @@ FT9では前日の最終image `f382110d`を非root・読取専用・通信禁止
 別のAIによる独立追加レビューはSecurity/Tests/Docs and commentsで確定不具合なし。manifest/lockの一致、tinypoolの除去、vite-nodeの維持、試験・基準の不変更、CLIの実行directoryを照合した。AIレビューは人間の承認ではない。今回のローカル検証はProfileの計画を確認して各必須項目を個別に実行し、Runner一括実行の成功とは表現しない。GitHub CIはpush後の対象headで別途確認する。
 
 公式根拠: [Vitest4移行](https://v4.vitest.dev/guide/migration.html)、[tinypoolのCritical](https://github.com/advisories/GHSA-85c8-ppgw-ccpr)、[Vitestの修正対象](https://github.com/advisories/GHSA-qxg6-89mg-rqv8)、[Prisma7の環境変数](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7#environment-variables)。元の検証時の記録は上に残し、12月4日の監査を今回の最新結果へ書き換えていない。
+
+## 2026-12-06: 実DB互換性と本番E2E
+
+更新後のPrismaでも、競合を拒否し、承認状態と履歴を正しく保持することを実DBで確認した。
+本番Web/APIを通す23項目E2Eも成功し、DB互換性を理由にしたマージ保留は解消した。
+公開先の設定・デプロイ・課金は変更していない。
+最終の証拠追加後のCIとレビュー結果はPR35に記録し、確認後に条件付きマージの承認を適用する。
+
+承認の出典と対象はplan.mdのD1〜D4。AIがbb9bb2bのコード・lockfileで実行した。今回の追加差分は計画・結果・監査・証拠の記録だけで、製品コード・試験の期待値・新migration・依存・CI/Profileには変更がない。元workspaceの未commit変更は保護した。
+
+| 条件 | 結果と証拠 |
+| --- | --- |
+| D1 保存競合とページ境界 | 専用tmpfs PostgreSQL16の2つの空DBへ既存9migrationを適用。既存scriptで競合/rollback7シナリオと0/20/21/40/41件の5境界が成功。db-checks-20261206.txtを参照 |
+| D2 本番成果物と初期化 | bb9bb2bからWeb/API imageをbuild。空のpublic schemaを確認し、本番API imageのCLIから既存9migrationを適用した。固定DBだけを対象とする既存seedで架空4ユーザーを投入した |
+| D3 ブラウザとSQL | Playwright1.65.1/Chrome158.0.8127.108の新規profileで23項目すべて成功。API応答123件のno-store不足0、画面例外0、予期しないHTTP拒否0。e2e-20261206.jsonとsql-20261206.jsonを参照 |
+| D4 終了と残件 | 今回の2種類の試験環境を停止・削除し、tmpfs DBと一時TLS鍵/証明書を破棄。固定4portの待受と今回のCompose container残存なしを確認した。最終CI・レビューは記録追加後に確認する |
+
+API imageは`sha256:507de885f88525b3b6821e2ff8d9bd181ba6dcf79449575df02cac854db98108`、Web imageは`sha256:9d81626c4cadbef87e840836693f947ad77d82464f497c5f05c684869a7da2e3`。Linux arm64/Node22の本番イメージとPostgreSQL16、ローカルだけの自己署名HTTPSで実行した。Railwayの内部名は既存overrideでローカル再現し、Web→API→DBの経路を使った。実Railwayへは接続していない。
+
+申請・理由付き差し戻し・修正再提出・同じ承認者による最終承認、別チームの拒否、API再起動後の保持、管理者の作成/所属・role変更/無効化、本人情報・日英切替・password変更と旧セッション失効を確認した。承認済みの画像もAIが目視し、本文・2件の履歴・完了案内の表示を確認した。UIは変更せず、新たな画面設計図は作成していない。人間による画面確認は未実施である。
+
+SQLを固定queryで取得し、Approved/version7/判断2件/判断者1人、users5/requests1/approvals2、適用済みmigration9件、本人language=ja/sessionVersion1をassertした。実データやpasswordHash・Cookie値は取得・保存していない。
+
+APIのerror/fatalログは0件。意図した拒否は401×9/403×4/400×3で、対応するconsole出力は16件。API warningはoperation rejectedが5件、既存FSTDEP023が起動2回分。意図したAPI再起動中のWeb接続拒否はstack内の重複も含むECONNREFUSED表記が18箇所あり、復旧後の本人情報取得・承認状態・履歴保持は成功した。試験自体の失敗や再試行はなかった。
+
+12月6日の再監査も本番271依存は全重大度0件、全367依存はLow1件のみで、全依存側の終了コード1を成功扱いにはしていない。日付付きのaudit JSONに保存した。残るLow、OS/base imageの監査、公開先の信頼済みTLS・接続プール規模/性能、ログイン試行制限、デモ復旧などはblockers.mdに維持する。今回のDB試験や23項目を標準CIの415件と混同しない。
+
+自己レビューでは、試験guard・新規空DB・既存9migration・最終SQLの対応、秘密を含まないJSON、試験終了を照合した。既存のClient組立・CLI・usecase/repositoryの責務は変更せず、試験の緩和もない。従来のマージ阻害要因だった実DB互換性の不足は今回の証拠で補った。公開先の確認を済ませたという意味ではない。
+
+独立AIレビューはSecurity/Data/Tests/Docs and commentsで証拠の整合を確認し、コード・互換性のマージ阻害事項なし。blockers.mdに残っていた「実DB互換性は別途必要」という古い記載の低重要度指摘を受け、公開DBのTLS・接続条件とOS監査が残るという記載へ修正した。最終headのCIと未解決threadはpush後に別途確認する。AIレビューを人間の受け入れとして扱わない。
