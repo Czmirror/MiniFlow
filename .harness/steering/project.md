@@ -98,6 +98,8 @@ Do NOT implement:
 
 ## ソースの地図
 
+- `docs/work/role-separation/`: 運営管理者・顧客管理者・業務権限を分ける設計提案と試験案。現行仕様への実装・DB適用は未実施。
+
 - `.github/workflows/validation.yml`: 同一repositoryのPR・main push・手動実行を、既存Profileへ接続する。private Harnessの参照権限を専用secretに限定し、forkは対象外とする。
 - `.github/scripts/harness-ref.mjs`: 固定pathのgitlinkを検証し、CIの取得先revisionだけを出力する。秘密の入力とネットワーク操作は持たない。
 
