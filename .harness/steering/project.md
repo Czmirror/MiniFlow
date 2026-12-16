@@ -100,6 +100,8 @@ Do NOT implement:
 
 - `docs/work/role-separation/`: 運営管理者・顧客管理者・業務権限を分ける設計提案と試験案。現行仕様への実装・DB適用は未実施。
 
+- `apps/web/app/page.tsx` は公開紹介の入口、`apps/web/app/app/page.tsx` は従来の業務アプリの入口。公開紹介の構成と見た目は `PublicHomepage.tsx` と専用CSSに置く。
+
 - `.github/workflows/validation.yml`: 同一repositoryのPR・main push・手動実行を、既存Profileへ接続する。private Harnessの参照権限を専用secretに限定し、forkは対象外とする。
 - `.github/scripts/harness-ref.mjs`: 固定pathのgitlinkを検証し、CIの取得先revisionだけを出力する。秘密の入力とネットワーク操作は持たない。
 
