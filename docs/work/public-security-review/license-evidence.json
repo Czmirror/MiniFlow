@@ -1,0 +1,10 @@
+{
+  "sourceRevision": "c5f904e",
+  "runtimeImage": "sha256:14408d70fdc877e42c883cb35a7a2b714560e043d8c63c9f0e5462ff5d9f7cda",
+  "files": 186,
+  "sortedPathAndSha256Digest": "a2dc5988fcf14c9b9ed838c2b88053253b484b92758caa1e738206cae0796cac",
+  "originalContentsMatch": true,
+  "buildAndRuntimeMatch": true,
+  "nextLicenseIncluded": true,
+  "reactLicenseIncluded": true
+}

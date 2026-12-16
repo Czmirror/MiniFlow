@@ -1,0 +1,6 @@
+isolated PostgreSQL concurrency/rollback: 7 scenarios passed
+PostgreSQL boundary 0: passed
+PostgreSQL boundary 20: passed
+PostgreSQL boundary 21: passed
+PostgreSQL boundary 40: passed
+PostgreSQL boundary 41: passed

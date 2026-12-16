@@ -1,5 +1,7 @@
 # MiniFlow
 
+[![mainの自動検証](https://github.com/Czmirror/MiniFlow/actions/workflows/validation.yml/badge.svg?branch=main&event=push)](https://github.com/Czmirror/MiniFlow/actions/workflows/validation.yml?query=branch%3Amain+event%3Apush)
+
 MiniFlowは、チーム内の申請・承認を扱う業務システムのプロトタイプです。
 申請者が下書きを作成・提出し、承認者が承認または差し戻します。管理者はユーザーと所属・役割を管理します。
 TypeScriptのモノレポで、業務ルール、ユースケース、DB・HTTPの責務を分けて実装しています。
@@ -35,7 +37,7 @@ TypeScriptのモノレポで、業務ルール、ユースケース、DB・HTTP�
 
 公開ユーザー登録とメール招待はありません。初期管理者は運用者がCLIで作成し、以降のアカウントは管理者が発行します。
 **パスワードを忘れた利用者向けのメール再設定機能は未実装です。** `/account/password`は、ログイン済みの本人が現在のパスワードを入力して変更するAPIです。
-通知センター、LINE連携、多段承認も対象外です。公開デモURLやGitHub ActionsによるCI実行結果は、このREADMEでは提供していません。
+通知センター、LINE連携、多段承認も対象外です。公開デモURLは準備中です。 Web/APIの本番コンテナをローカルで検証できます。[Web成果物の仕様](docs/specs/web-container.md)と[起動手順](docs/runbook.md#webコンテナの起動)を参照してください。[公開プレビューの構成・設定・受け入れ確認](docs/runbook.md#公開プレビューの準備)を整理しています。
 
 ## 技術構成
 
@@ -43,7 +45,7 @@ TypeScriptのモノレポで、業務ルール、ユースケース、DB・HTTP�
 | --- | --- |
 | フロントエンド | Next.js 15、React 19、TypeScript |
 | API | Fastify 5、TypeScript |
-| データベース | PostgreSQL 16、Prisma 6 |
+| データベース | PostgreSQL 16、Prisma 7 |
 | テスト | Vitest、実HTTPとメモリ保存先を使う試験、専用PostgreSQLでの明示実行試験 |
 | 開発環境 | Node.js 22.12以上、pnpm 10.6.3、Docker Compose |
 
@@ -67,8 +69,8 @@ AI支援開発のルールはGit submoduleの共通Harnessを参照し、検証�
 
 ## 検証状況
 
-直近のmainへ取り込まれた[申請詳細の検証記録](docs/work/harness-refresh-detail-design/result.md)では、**332件の試験、型検査、本番ビルド、テキスト形式・秘密情報の検査が成功**しています。
-これは記録された時点のローカル検証結果です。GitHub Actionsでの成功を示すものではありません。
+mainの自動検証結果は[GitHub Actionsの実行履歴](https://github.com/Czmirror/MiniFlow/actions/workflows/validation.yml?query=branch%3Amain+event%3Apush)で確認できます。
+2026年11月15日（日本時間）の[実行結果](https://github.com/Czmirror/MiniFlow/actions/runs/43622659140)では、**30ファイル・363件の試験**に加え、型検査、本番ビルド、テキスト形式・秘密情報の検査が通過しました。
 
 | 確認対象 | 実施内容と限界 |
 | --- | --- |
@@ -80,11 +82,15 @@ AI支援開発のルールはGit submoduleの共通Harnessを参照し、検証�
 DB競合の具体的な結果と未検証範囲は[競合制御の検証記録](docs/work/concurrency-csrf/result.md)を参照してください。その時点の全体検証には未通過項目もあり、DB試験の成功とは分けて記録しています。
 専用DBでの成功は、既存DBへの移行やバックアップ復元の保証ではありません。
 
+実PostgreSQLでの[ローカル承認フロー試験](docs/work/postgres-workflow-e2e/result.md)も用意しています。
+
+ローカルのブラウザ操作で申請から承認まで確認する手順は[承認フロー試験](docs/work/local-workflow-e2e/result.md)を参照してください。
+
 ### 自動検証の実行
 
 GitHub Actionsの定義は`.github/workflows/validation.yml`です。同一repositoryのPR、mainへのpush、手動実行で、以下と同じProject Profileを実行します。共通Harnessが非公開のため、専用の読み取り認証をActions secret `HARNESS_READ_TOKEN`へ設定する必要があります。未設定では検証jobが失敗します。設定と対象範囲は[CI手順](docs/runbook.md#github-actionsの検証)を参照してください。
 
-forkのPRは、非公開Harnessと専用secretを渡さないため対象外です。workflowの追加だけでCI成功とは扱わず、各PRの実行結果を確認します。ブラウザ機能試験や実DB試験も、このCIでは実行しません。
+forkのPRは、非公開Harnessと専用secretを渡さないため対象外です。各PRの検証結果はPRのChecksから確認できます。ブラウザ機能試験と実DB試験は別途実施します。[本番APIコンテナ・実PostgreSQL・HTTPSを組み合わせたローカル自動E2E](docs/work/container-workflow-e2e/result.md)も確認しています。このE2Eは標準CIには含みません。
 
 依存とPrisma Clientを準備した環境で実行します。
 
@@ -129,7 +135,7 @@ cp apps/web/.env.example apps/web/.env.local
 ```
 
 APIを起動するプロセスに`JWT_SECRET`と`DATABASE_URL`を設定します。`JWT_SECRET`は例の値をそのまま使わず、自分の開発環境用に用意し、Git・コマンド引数・共有ログへ記載しないでください。ファイルをコピーするだけで、APIプロセスへの環境変数の設定が済んだとは扱いません。
-Prisma用の接続設定とAPIプロセスの`DATABASE_URL`は、同じ開発用DBへ向けます。Webの`NEXT_PUBLIC_API_BASE_URL`には公開可能なAPIのURLだけを設定します。
+Prisma CLIを実行するプロセスにも`DATABASE_URL`を設定し、APIと同じ開発用DBへ向けます。Prisma 7のCLIは`.env`を自動では読み込みません。下のローカル手順ではNode.jsの`--env-file`で`apps/api/.env`を明示的に読み込みます。すでにプロセスへ設定した環境変数がある場合は、ファイルよりそちらが優先されるため、接続先を確認してください。Webの`NEXT_PUBLIC_API_BASE_URL`には公開可能なAPIのURLだけを設定します。
 
 | ローカル既定値 | 接続先 |
 | --- | --- |
@@ -149,7 +155,7 @@ docker compose up -d
 接続先を確認した新規の開発用DBへ、既存migrationを適用します。
 
 ```sh
-pnpm --filter @miniflow/api exec prisma migrate deploy
+pnpm --filter @miniflow/api exec node --env-file=.env node_modules/prisma/build/index.js migrate deploy
 ```
 
 migrationはDBの構造を変更します。既存・共有DBでは、バックアップなどを含む[適用手順](docs/runbook.md#sessionversion-migration)を先に確認してください。
@@ -176,7 +182,7 @@ pnpm dev:web
 - [API仕様](docs/API.md)：状態遷移、認証・認可、入力・エラーの契約
 - [ローカル運用手順](docs/runbook.md)：環境設定、schema適用、初期管理者の作成
 - [現行Prismaスキーマ](apps/api/prisma/schema.prisma)：実装しているモデルと関連
-- [ER図（現行Prismaへの更新待ち）](docs/ERD.md)：旧設計資料。teamsテーブルや外部キーなどに現行実装との差があるため、現行DBの説明には上記スキーマを参照
+- [現行データベースのER図](docs/ERD.md)
 - [要求仕様](docs/PRD.md)・[非機能要求](docs/NFR.md)・[実装ガイド](docs/IMPLEMENTATION_GUIDE.md)：設計資料。現在の実装状況はコードと個別仕様・検証記録も併せて確認
 - [全体レビュー記録](docs/work/harness-source-review/review.md)：段階的な改善の出発点。対処済みの課題も含む
 

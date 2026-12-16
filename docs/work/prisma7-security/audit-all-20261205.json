@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-05 JST",
+  "scope": "all",
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 1,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0
+    },
+    "dependencies": 367,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 367
+  },
+  "advisories": [
+    {
+      "module": "esbuild",
+      "severity": "low",
+      "title": "esbuild allows arbitrary file read when running the development server on Windows",
+      "patchedVersions": ">=0.28.1",
+      "url": "https://github.com/advisories/GHSA-g7r4-m6w7-qqqr"
+    }
+  ]
+}

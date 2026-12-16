@@ -102,6 +102,10 @@ Do NOT implement:
 
 - `apps/web/app/page.tsx` は公開紹介の入口、`apps/web/app/app/page.tsx` は従来の業務アプリの入口。公開紹介の構成と見た目は `PublicHomepage.tsx` と専用CSSに置く。
 
+- `tests/support/postgresBrowserServer.ts` は使い捨てPostgreSQLへ本番HTTP・保存処理を接続する試験入口。DB定義は `tests/integration/browser.compose.yml`、手順と結果は `docs/work/postgres-workflow-e2e/result.md`。
+
+- `tests/support/browserServer.ts` は架空ユーザーとメモリ保存先を使うローカル専用APIの入口。手順と結果は `docs/work/local-workflow-e2e/result.md`。
+
 - `.github/workflows/validation.yml`: 同一repositoryのPR・main push・手動実行を、既存Profileへ接続する。private Harnessの参照権限を専用secretに限定し、forkは対象外とする。
 - `.github/scripts/harness-ref.mjs`: 固定pathのgitlinkを検証し、CIの取得先revisionだけを出力する。秘密の入力とネットワーク操作は持たない。
 
@@ -201,3 +205,59 @@ Do NOT implement:
 - `apps/web/src/lib/requestCreation.ts`: 作成の確認と提出結果を区別する。作成を同期通知してから任意の提出を1回だけ実行し、古い成功・失敗は破棄する。画面状態は持たない。
 - `MiniFlowApp.createFromForm`: 作成確認直後に入力を初期化して対象IDを詳細へ保持する。部分失敗は既存の詳細再試行と同じ申請の提出から復帰する。
 - 仕様は`docs/specs/request-create-recovery.md`、試験と記録は`docs/tests/`と`docs/work/request-create-recovery/`。作成応答自体の消失に対する永続的な重複防止は対象外。
+
+## 公開プレビューの起動設定
+
+- `infrastructure/config/env.ts`は本番のHTTPS Origin・明示Host/DB・署名鍵を検証し、CookieのSecure属性を返す。`createHttpServer`が認証routeへ渡す。
+- 仕様と試験は`docs/specs/preview-config.md`・`docs/tests/`、公開前の手順は`docs/runbook.md`、検証と残課題は`docs/work/preview-config/`。公開先へのデプロイは未実施。
+
+## APIの本番コンテナ
+
+- `apps/api/Dockerfile`はNode 22でAPIをbuildし、非rootで成果物を起動する。`.dockerignore`はAPIに必要な入力だけを許可する。
+- `docs/specs/api-container.md`・`docs/tests/functional/api-container.md`・`docs/work/preview-api-container/`に契約と検証を置く。Web・TLS・DBの配信は対象外。
+
+## 本番コンテナのE2E
+
+- `tests/integration/container.compose.yml`は固定loopbackの使い捨てDBと本番API image、`tests/support/containerSeed.ts`は空の固定DBだけの初期化を担当する。
+- `tests/support/containerProxy.mjs`はローカルHTTPSの試験入口、`tests/e2e/containerWorkflow.mjs`はブラウザ操作を担当する。Playwrightは一時tools directoryから読み、projectの依存へ追加しない。
+- 試験仕様・手順・結果は`docs/tests/functional/container-workflow-e2e.md`と`docs/work/container-workflow-e2e/`。標準CIとは分けて実施する。
+
+## 管理者操作のE2E
+
+- `tests/e2e/adminManagement.mjs`は架空ユーザーの作成・所属/ロール変更・無効化と一般ユーザーの拒否を画面で確認する。`containerWorkflow.mjs`の共通login/復帰/結果記録を再利用する。
+- 検証結果と残課題は`docs/work/admin-management-e2e/`。アプリの認可契約や公開環境は変更しない。
+
+## 本人設定のE2E
+
+- `tests/e2e/accountSecurity.mjs`は表示名・日英切替・パスワード変更と2セッションの失効を画面から検証する。ブラウザ寿命と認証helperは既存の入口を再利用する。
+- 計画・結果は`docs/work/account-security-e2e/`。製品の認証仕様・依存・CIは変更しない。
+
+## 承認済みの操作案内
+
+- 承認済みの操作案内は`RequestDetailActions`と共通辞書が担当する。日英の回帰試験と本番E2Eの記録は`docs/work/request-action-guidance/`。
+
+## Webの本番コンテナ
+
+- `apps/web/Dockerfile`と専用ignoreは必要な入力だけでstandalone Webを作り、非rootで起動する。Next設定の`MINIFLOW_STANDALONE=1`はDocker buildだけで指定する。
+- `tests/integration/container.compose.yml`はWebも起動する。既存HTTPS proxyと22項目のdriverを再利用する。仕様は`docs/specs/web-container.md`、記録は`docs/work/preview-web-container/`。
+
+## API応答の保存禁止
+
+- `createHttpServer`の送信hookはAPI全体へ`Cache-Control: no-store`を適用する。仕様と実応答の記録は`docs/specs/api-cache-safety.md`・`docs/work/api-cache-safety/`。`ApiCacheControl.spec.ts`と既存E2Eで成功/拒否/障害を確認する。
+
+## Web経由のAPI接続
+
+- Docker用next.configの固定rewritesは/apiを内部api:3001へ転送する。試験proxyはTLSだけを担当し、ComposeのAPI portは非公開。契約と検証は`docs/specs/same-origin-preview.md`と`docs/work/same-origin-preview/`。
+
+## Railway無料枠の準備
+
+- `src/config/apiProxy.ts`はcompose/railwayを固定内部URLへ対応させる。`tests/integration/railway.compose.yml`は同じ専用DBでRailway内部DNSを再現するoverride。手順と未完了条件は`docs/work/railway-free-preview/`。
+
+## 公開前の依存監査
+
+- 2026-11-29のmain d46b5a5で本番依存監査にcritical6/high42/moderate27/low4の検出。攻撃成立の確認とは区別する。結果と更新候補は`docs/work/public-security-review/`。同じメジャー内の修正後はHigh1件（deepmerge-ts7）が残る。成立条件の調査は同directoryのremaining.md。修正・再評価前に公開設定を適用しない。
+
+## Prisma7の公開前更新
+
+- Clientの生成先はapps/api/src/generated/prismaで、Git管理せず明示生成する。infrastructure/db/createPrismaClient.tsはAPI・管理CLI・隔離DB試験が共有するアダプターの組立を担う。prisma.config.tsはCLIの接続設定を持つ。
+- 計画・検証・公開の支障一覧はdocs/work/prisma7-security/。本番依存の監査と全依存の監査、DB互換性の未検証を区別する。
