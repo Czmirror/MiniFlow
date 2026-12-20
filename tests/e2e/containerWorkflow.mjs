@@ -62,7 +62,7 @@ async function login(role, expectedFailure = () => false) {
       || expectedFailure({ status: response.status(), pathname, method: response.request().method() });
     httpErrors.push({ status: response.status(), pathname, expected });
   });
-  await page.goto(origin);
+  await page.goto(`${origin}/app`);
   await page.getByRole("textbox", { name: "メールアドレス", exact: true }).fill(`${role}@example.test`);
   await page.getByRole("textbox", { name: "パスワード", exact: true }).fill("fixture-password-only");
   // ログインは本人確認後にCSRFも取得するため、両方の完了を待って画面を判定する。

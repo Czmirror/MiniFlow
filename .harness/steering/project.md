@@ -98,6 +98,10 @@ Do NOT implement:
 
 ## ソースの地図
 
+- `docs/work/role-separation/`: 運営管理者・顧客管理者・業務権限を分ける設計提案と試験案。現行仕様への実装・DB適用は未実施。
+
+- `apps/web/app/page.tsx` は公開紹介の入口、`apps/web/app/app/page.tsx` は従来の業務アプリの入口。公開紹介の構成と見た目は `PublicHomepage.tsx` と専用CSSに置く。
+
 - `tests/support/postgresBrowserServer.ts` は使い捨てPostgreSQLへ本番HTTP・保存処理を接続する試験入口。DB定義は `tests/integration/browser.compose.yml`、手順と結果は `docs/work/postgres-workflow-e2e/result.md`。
 
 - `tests/support/browserServer.ts` は架空ユーザーとメモリ保存先を使うローカル専用APIの入口。手順と結果は `docs/work/local-workflow-e2e/result.md`。

@@ -175,7 +175,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-`http://localhost:3001/health`でDB接続を確認し、[MiniFlow](http://localhost:3100)を開きます。管理者が発行したアカウントでログインし、下書き作成から提出・決裁を試せます。
+`http://localhost:3001/health`でDB接続を確認し、[MiniFlowの紹介ページ](http://localhost:3100)を開きます。「ログイン」から[業務アプリ](http://localhost:3100/app)へ進み、管理者が発行したアカウントでログインすると、下書き作成から提出・決裁を試せます。
 
 ## 関連文書と次の整備
 
