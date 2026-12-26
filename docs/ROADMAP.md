@@ -10,7 +10,7 @@
 | main に反映済み | Cookie認証、申請の作成・提出・決裁、履歴、論理削除 | [API仕様](API.md) |
 | 一部対応 | サーバーが申請を取得してから保存するまでの競合は検知する。古い画面からの上書きは対象外 | [保存処理](../apps/api/src/infrastructure/repositories/PrismaRequestRepository.ts)、[競合試験](../tests/integration/requestConcurrency.integration.ts) |
 | main に反映済み | Prisma 7、公開用コンテナ、継続的な自動検証（CI）、業務フロー・管理者操作・本人設定のブラウザ試験 | main の #26〜#31、#35、[CI設定](../.github/workflows/validation.yml) |
-| 作業中 | 紹介ページを `/`、業務アプリを `/app` に分ける | `codex/public-homepage` で開発中。申請詳細の画像配置とブラウザ試験が残っている |
+| 検証中 | 紹介ページを `/`、業務アプリを `/app` に分ける | 画面例を同梱し、Webコンテナで配信を確認。[ブラウザ試験と残件](work/public-homepage/tests-draft.md) |
 | 設計案 | サービス運営、顧客管理、申請業務の権限を分ける | `37d5471` の `docs/work/role-separation/`。現行の権限と区別する |
 
 ## 優先順位と完了条件

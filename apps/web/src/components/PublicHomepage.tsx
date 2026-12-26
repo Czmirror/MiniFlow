@@ -1,5 +1,6 @@
 /** 申請・承認の流れを紹介する静的なページ。業務アプリの認証やデータ取得は行わない。 */
 import Image from "next/image";
+import requestDetail from "../assets/request-detail.png";
 import styles from "./PublicHomepage.module.css";
 
 const repository = "https://github.com/Czmirror/MiniFlow";
@@ -34,9 +35,9 @@ export function PublicHomepage() {
         </section>
 
         <figure className={styles.preview}>
-          <Image src="/homepage/request-detail.png" width={1280} height={900}
+          <Image src={requestDetail}
             alt="承認済みの申請詳細に、備品購入の本文、現在の状態、承認履歴が表示されている画面"
-            sizes="(max-width: 1248px) calc(100vw - 2rem), 1216px" priority unoptimized />
+            priority unoptimized />
           <figcaption>申請詳細の画面例（架空データ）</figcaption>
         </figure>
 
