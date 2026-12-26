@@ -25,9 +25,11 @@ import {
   updateUser
 } from "../lib/authApi";
 import { ApiError, clearCsrfToken } from "../lib/apiTransport";
-import { createRequest, getRequest, transitionRequest, updateRequest } from "../lib/requestApi";
+import { createRequest, getRequest, transitionRequest, updateRequest, verifyRequestActor } from "../lib/requestApi";
 import { runRequestCreation } from "../lib/requestCreation";
 
+import { canEditDraft, isVersionConflict, keepInput, type Comparison, type Reference } from "../lib/requestConflict";
+import { RequestConflictPanel } from "./RequestConflictPanel";
 import { RequestDetailView } from "./RequestDetailView";
 export { RequestDetailView } from "./RequestDetailView";
 import { StatusBadge } from "./StatusBadge";
@@ -96,6 +98,9 @@ export function MiniFlowApp() {
   const [accountForm, setAccountForm] = useState({ displayName: "", language: "ja" as Locale });
   const [passwordForm, setPasswordForm] = useState(initialPasswordForm);
   const [userForm, setUserForm] = useState(initialUserForm);
+  // 比較用の詳細を選択中の申請に代入すると、取得した時点で編集欄が初期化される。
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [reference, setReference] = useState<Reference | null>(null);
   const [decisionReason, setDecisionReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,19 +126,27 @@ export function MiniFlowApp() {
   }, []);
 
   const collection = useRequestCollection(apiBaseUrl, currentUser, view, handleApiError);
-  const editableRequest = view === "detail" && selectedRequest?.status === "Draft" && currentUser
-    && (selectedRequest.createdBy === currentUser.id || currentUser.role === "Admin") ? selectedRequest : null;
+  const retained = !!(comparison?.input || reference);
+  const editableRequest = view === "detail" && selectedRequest && currentUser
+    && (canEditDraft(selectedRequest, currentUser) || retained) ? selectedRequest : null;
   const editorScope = JSON.stringify([sessionEpoch.current, currentUser?.id, currentUser?.teamId, currentUser?.role]);
-  const requestScreenBusy = (view === "detail" || view === "create") && loading;
+  const requestScreenBusy = (view === "detail" || view === "create") && (loading || comparison?.phase === "checking");
   const editor = useRequestEditor(editorScope, editableRequest, requestScreenBusy, async intent => {
     if (requestScreenBusy || requestInFlight.current?.session === sessionEpoch.current) return false;
     if (intent === "logout") return handleLogout();
     detailEpoch.current++;
     setDetailLoading(false);
     setDetailFailed(false);
+    clearComparison();
+    setDecisionReason("");
     setView(intent);
     return true;
-  });
+  }, retained);
+
+  function clearComparison() {
+    setComparison(null);
+    setReference(null);
+  }
   const latestRequestScreen = useRef({ view, reload: collection.reload });
   latestRequestScreen.current = { view, reload: collection.reload };
 
@@ -147,6 +160,7 @@ export function MiniFlowApp() {
     setPassword("");
     collection.reset();
     editor.reset();
+    clearComparison();
     setUsers([]);
     setSelectedRequest(null);
     setDetailLoading(false);
@@ -165,10 +179,12 @@ export function MiniFlowApp() {
   }
 
   function handleApiError(caughtError: unknown) {
-    if (caughtError instanceof ApiError && caughtError.status === 401) clearSession();
-    setError(caughtError instanceof ApiError && caughtError.status === 409
-      ? (locale === "ja" ? "更新が競合しました。最新の内容を再取得してから操作してください。" : "The request changed. Reload the latest data before trying again.")
-      : toErrorMessage(caughtError));
+    if (caughtError instanceof ApiError && caughtError.status === 401) {
+      clearSession();
+      if (caughtError.code === "CONTEXT_CHANGED") return setError(labels.contextChanged);
+    }
+    setError(caughtError instanceof ApiError && caughtError.code === "STATE_CONFLICT" && view === "detail"
+      ? labels.invalidTransition : toErrorMessage(caughtError));
   }
 
   async function initialize() {
@@ -232,10 +248,6 @@ export function MiniFlowApp() {
     }
   }
 
-  async function refreshRequests() {
-    await collection.reload();
-  }
-
   async function refreshUsers() {
     const response = await listUsers(apiBaseUrl);
     setUsers(response.items);
@@ -264,12 +276,12 @@ export function MiniFlowApp() {
 
     try {
       const result = await runRequestCreation({
-        create: () => createRequest(apiBaseUrl, {
+        create: () => createRequest(apiBaseUrl, currentUser, {
           teamId,
           title: createForm.title.trim(),
           body: createForm.body.trim()
         }),
-        submit: submitAfterCreate ? id => transitionRequest(apiBaseUrl, id, "submit") : undefined,
+        submit: submitAfterCreate ? created => transitionRequest(apiBaseUrl, currentUser, created, "submit") : undefined,
         isCurrent,
         onCreated: created => {
           epoch = ++detailEpoch.current;
@@ -281,6 +293,7 @@ export function MiniFlowApp() {
           setApprovals([]);
           setDecisionReason("");
           editor.reset();
+          clearComparison();
           setView("detail");
           setDetailLoading(true);
           setDetailFailed(false);
@@ -293,7 +306,8 @@ export function MiniFlowApp() {
           handleApiError(result.error);
           return;
         }
-        setError(result.kind === "creation-unknown" ? labels.createUnconfirmed : labels.createSubmitUnconfirmed);
+        setError(result.kind === "creation-unknown" ? labels.createUnconfirmed
+          : result.error instanceof ApiError && result.error.status < 500 ? labels.savedNotSubmitted : labels.createSubmitUnconfirmed);
         if (result.kind === "creation-unknown") return;
       } else {
         setMessage(result.kind === "submitted" ? labels.submitSuccess : labels.createSuccess);
@@ -306,7 +320,7 @@ export function MiniFlowApp() {
         if (isCurrent()) {
           setDetailFailed(true);
           if (caughtError instanceof ApiError && caughtError.status === 401) handleApiError(caughtError);
-          else setError(result.kind === "submission-unknown" ? labels.createSubmitUnconfirmed : labels.detailLoadFailed);
+          else if (result.kind !== "submission-unknown") setError(labels.detailLoadFailed);
         }
       }
     } finally {
@@ -349,8 +363,70 @@ export function MiniFlowApp() {
     }
   }
 
+  // 読取の再試行は書込処理と独立させ、遅れて届いた比較結果は別の詳細へ反映しない。
+  async function checkLatest(request: RequestDto, issue: Comparison["issue"], input: Reference | null) {
+    const epoch = detailEpoch.current;
+    const session = sessionEpoch.current;
+    const current = () => epoch === detailEpoch.current && session === sessionEpoch.current;
+    setComparison({ phase: "checking", issue, input });
+    try {
+      if (!currentUser) return;
+      await verifyRequestActor(apiBaseUrl, currentUser);
+      if (!current()) return;
+      const latest = await currentRequestDetail(() => getRequest(apiBaseUrl, request.id), current);
+      if (!latest) return;
+      if (latest.request.teamId !== currentUser.teamId) {
+        clearSession();
+        setError(labels.contextChanged);
+        return;
+      }
+      setComparison({ phase: "ready", latest, input, issue });
+    } catch (error) {
+      if (!current()) return;
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        clearSession();
+        setError(labels.contextChanged);
+        return;
+      }
+      const missing = error instanceof ApiError && error.status === 404;
+      setComparison({ phase: missing ? "missing" : "failed", issue, input });
+    }
+  }
+
+  function acceptLatest(keepReference: boolean) {
+    if (comparison?.phase !== "ready") return;
+    const { request, approvals } = comparison.latest;
+    detailEpoch.current++;
+    editor.reset();
+    setSelectedRequest(request);
+    setApprovals(approvals);
+    setDecisionReason("");
+    setReference(keepReference ? comparison.input : null);
+    setComparison(null);
+  }
+
+  async function handleMutationFailure(request: RequestDto, error: unknown, saved: boolean) {
+    if (error instanceof ApiError && error.status === 401) return handleApiError(error);
+    const unknown = !(error instanceof ApiError) || error.status >= 500;
+    if (saved) {
+      // 提出の失敗で、確定済みの編集を未保存に戻さない。
+      editor.reset();
+      setReference(null);
+      return checkLatest(request, unknown ? "savedSubmitUnknown" : "savedNotSubmitted", null);
+    }
+    if (isVersionConflict(error) || unknown) {
+      const input = keepInput(request, editor.form, decisionReason, reference);
+      return checkLatest(request, unknown ? "unknown" : "conflict", input);
+    }
+    if (error instanceof ApiError && error.status === 403) {
+      // CSRFの拒否だけでは権限喪失と断定できない。再認可した詳細と照らしてから判断する。
+      return checkLatest(request, "denied", keepInput(request, editor.form, decisionReason, reference));
+    }
+    handleApiError(error);
+  }
+
   async function handleDeleteRequest() {
-    if (!selectedRequest || !canDeleteRequest(selectedRequest, currentUser) || loading || requestInFlight.current?.session === sessionEpoch.current) return;
+    if (!currentUser || !selectedRequest || !canDeleteRequest(selectedRequest, currentUser) || loading || requestInFlight.current?.session === sessionEpoch.current) return;
     const operation = { session: sessionEpoch.current };
     requestInFlight.current = operation;
     const epoch = detailEpoch.current;
@@ -360,7 +436,7 @@ export function MiniFlowApp() {
     setError(null);
     setMessage(null);
     try {
-      await transitionRequest(apiBaseUrl, selectedRequest.id, "delete");
+      await transitionRequest(apiBaseUrl, currentUser, selectedRequest, "delete");
       if (!isCurrent()) return;
       // 同時に進んでいた古い詳細GETも無効にし、削除後の詳細を復帰させない。
       detailEpoch.current++;
@@ -368,12 +444,13 @@ export function MiniFlowApp() {
       setApprovals([]);
       setDecisionReason("");
       editor.reset();
+      clearComparison();
       setMessage(labels.deleteSuccess);
       setLoading(false);
       if (latestRequestScreen.current.view === "detail") setView(detailReturnView);
       else await latestRequestScreen.current.reload();
     } catch (caughtError) {
-      if (isCurrent()) handleApiError(caughtError);
+      if (isCurrent()) await handleMutationFailure(selectedRequest, caughtError, false);
     } finally {
       if (requestInFlight.current === operation) requestInFlight.current = null;
       if (isCurrent()) setLoading(false);
@@ -381,8 +458,8 @@ export function MiniFlowApp() {
   }
 
   // API更新から詳細の再取得まで同じ操作として扱う。世代をまたぐ完了は入力や新画面へ適用しない。
-  async function changeSelectedRequest(change: (request: RequestDto, isCurrent: () => boolean) => Promise<RequestDto | null>, successMessage: string) {
-    if (!selectedRequest || loading || requestInFlight.current?.session === sessionEpoch.current) return;
+  async function changeSelectedRequest(change: (request: RequestDto, actor: AuthUserDto) => Promise<RequestDto>, successMessage: string, saveFirst?: RequestEditForm) {
+    if (!currentUser || !selectedRequest || loading || requestInFlight.current?.session === sessionEpoch.current) return;
     const operation = { session: sessionEpoch.current };
     requestInFlight.current = operation;
     let epoch = detailEpoch.current;
@@ -391,19 +468,40 @@ export function MiniFlowApp() {
     setLoading(true);
     setError(null);
     setMessage(null);
+    let saved: RequestDto | null = null;
     try {
-      const changed = await change(selectedRequest, isCurrent);
-      if (!changed || !isCurrent()) return;
-      await refreshRequests();
-      if (!isCurrent()) return;
-      // openDetailが開始する次の取得世代を、この操作の完了判定でも追跡する。
-      epoch = detailEpoch.current + 1;
-      if (await openDetail(changed.id) && isCurrent()) {
+      if (saveFirst) {
+        saved = await updateRequest(apiBaseUrl, currentUser, selectedRequest, saveFirst);
+        if (!isCurrent()) return;
+        setSelectedRequest(saved);
         editor.reset();
-        setMessage(successMessage);
+        clearComparison();
       }
-    } catch (caughtError) {
-      if (isCurrent()) handleApiError(caughtError);
+      const changed = await change(saved ?? selectedRequest, currentUser);
+      if (!isCurrent()) return;
+      // 書込成功後の読取失敗は更新失敗ではない。古い操作ボタンも復帰させない。
+      // 決裁後の新しい状態に、直前の履歴や差し戻し理由を組み合わせない。
+      setDetailLoading(true);
+      setSelectedRequest(null);
+      setApprovals([]);
+      setDecisionReason("");
+      editor.reset();
+      clearComparison();
+      setMessage(successMessage);
+      epoch = detailEpoch.current + 1;
+      try {
+        await openDetail(changed.id);
+      } catch (error) {
+        if (!isCurrent()) return;
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          clearSession();
+          setError(labels.contextChanged);
+        } else setDetailFailed(true);
+      } finally {
+        if (isCurrent()) setDetailLoading(false);
+      }
+    } catch (error) {
+      if (isCurrent()) await handleMutationFailure(saved ?? selectedRequest, error, saved !== null);
     } finally {
       if (requestInFlight.current === operation) requestInFlight.current = null;
       if (isCurrent()) setLoading(false);
@@ -411,23 +509,22 @@ export function MiniFlowApp() {
   }
 
   async function handleDecision(action: "approve" | "reject") {
-    await changeSelectedRequest(request => transitionRequest(apiBaseUrl, request.id, action,
-      decisionReason.trim() ? { reason: decisionReason.trim() } : undefined), action === "approve" ? labels.approveSuccess : labels.rejectSuccess);
+    await changeSelectedRequest((request, actor) => transitionRequest(apiBaseUrl, actor, request, action,
+      decisionReason.trim() || undefined), action === "approve" ? labels.approveSuccess : labels.rejectSuccess);
   }
 
   async function handleSubmitRequest(input?: RequestEditForm) {
-    await changeSelectedRequest(async (request, isCurrent) => {
-      const toSubmit = input ? await updateRequest(apiBaseUrl, request.id, input) : request;
-      return isCurrent() ? transitionRequest(apiBaseUrl, toSubmit.id, "submit") : null;
-    }, labels.submitSuccess);
+    const changed = input && (input.title !== selectedRequest?.title || input.body !== selectedRequest?.body);
+    if (reference && !changed) return;
+    await changeSelectedRequest((request, actor) => transitionRequest(apiBaseUrl, actor, request, "submit"), labels.submitSuccess, changed ? input : undefined);
   }
 
   async function handleReviseRequest() {
-    await changeSelectedRequest(request => transitionRequest(apiBaseUrl, request.id, "revise"), labels.reviseSuccess);
+    await changeSelectedRequest((request, actor) => transitionRequest(apiBaseUrl, actor, request, "revise"), labels.reviseSuccess);
   }
 
   async function handleUpdateSelectedRequest(input: RequestEditForm) {
-    await changeSelectedRequest(request => updateRequest(apiBaseUrl, request.id, input), labels.updateSuccess);
+    await changeSelectedRequest((request, actor) => updateRequest(apiBaseUrl, actor, request, input), labels.updateSuccess);
   }
 
   async function handleAccountSubmit(event: FormEvent<HTMLFormElement>) {
@@ -520,6 +617,7 @@ export function MiniFlowApp() {
           requestInFlight.current = null;
           collection.reset();
           editor.reset();
+          clearComparison();
           setSelectedRequest(null);
           setDetailLoading(false);
           setDetailFailed(false);
@@ -622,7 +720,7 @@ export function MiniFlowApp() {
             <span>{roleLabel(currentUser.role, labels)}</span>
             <small>{currentUser.id}</small>
           </div>
-          <button className="button quiet" type="button" onClick={() => void editor.send({ type: "leave", intent: "logout" })} disabled={loading}>
+          <button className="button quiet" type="button" onClick={() => void editor.send({ type: "leave", intent: "logout" })} disabled={loading || requestScreenBusy}>
             {labels.logout}
           </button>
         </div>
@@ -691,8 +789,14 @@ export function MiniFlowApp() {
           />
         ) : null}
 
-        {view === "detail" ? (
+        {view === "detail" && comparison && selectedRequest ? (
+          <RequestConflictPanel labels={labels} comparison={comparison} currentUser={currentUser}
+            disabled={requestScreenBusy} onAccept={acceptLatest}
+            onBack={() => void editor.send({ type: "leave", intent: detailReturnView })}
+            onRetry={() => void checkLatest(selectedRequest, comparison.issue, comparison.input)} />
+        ) : view === "detail" ? (
           <RequestDetailView
+            reference={reference}
             labels={labels}
             approvals={approvals}
             currentUser={currentUser}

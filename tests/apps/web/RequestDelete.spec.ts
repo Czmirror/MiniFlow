@@ -9,7 +9,7 @@ const { createElement } = webRequire("react");
 const { renderToStaticMarkup } = webRequire("react-dom/server");
 const detailPath = "../../../apps/web/src/components/MiniFlowApp";
 const actionPath = "../../../apps/web/src/components/RequestDeleteAction";
-const request: RequestDto = { id: "fixture-request", teamId: "team-1", createdBy: "owner", title: "架空の申請 <fixture>", body: "fixture", status: "Draft", createdAt: "2026-10-28T00:00:00Z", updatedAt: "2026-10-28T00:00:00Z", deletedAt: null };
+const request: RequestDto = { version: 0, id: "fixture-request", teamId: "team-1", createdBy: "owner", title: "架空の申請 <fixture>", body: "fixture", status: "Draft", createdAt: "2026-10-28T00:00:00Z", updatedAt: "2026-10-28T00:00:00Z", deletedAt: null };
 const user: AuthUserDto = { id: "owner", teamId: "team-1", email: "fixture@example.test", displayName: null, language: "ja", role: "Applicant", isActive: true };
 const cases: Array<{ status: RequestDto["status"]; role: AuthUserDto["role"]; owner: boolean; sameTeam: boolean; allowed: boolean }> = [
   { status: "Draft", role: "Applicant", owner: true, sameTeam: true, allowed: true },

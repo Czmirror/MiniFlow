@@ -1,29 +1,10 @@
-import { InputValidationError } from "../errors/InputValidationError.js";
-import { AuthorizationError } from "../errors/AuthorizationError.js";
+/** 画面で確認した申請だけを提出する。状態の可否は申請自身が判定する。 */
 import type { RequestRepository } from "../ports/RequestRepository.js";
-import type { UserRole } from "../../domain/user/User.js";
-import { canSubmitRequest } from "../auth/permissions.js";
+import { loadForMutation, type MutationInput } from "./loadForMutation.js";
 
-export async function submitRequest(
-  repository: RequestRepository,
-  input: { id: string; actorId: string; actorRole: UserRole }
-) {
-  validateRequiredString(input.id, "request id");
-  validateRequiredString(input.actorId, "actorId");
-
-  const request = await repository.findById(input.id.trim());
-  if (!request) {
-    return null;
-  }
-  if (!canSubmitRequest({ actorId: input.actorId.trim(), actorRole: input.actorRole, createdBy: request.createdBy })) {
-    throw new AuthorizationError("submit is only allowed by requester or admin");
-  }
-
+/** 不在はnull。認可・版・遷移のいずれかが不正なら保存しない。 */
+export async function submitRequest(repository: RequestRepository, input: MutationInput) {
+  const request = await loadForMutation(repository, input, "manage");
+  if (!request) return null;
   return repository.update(request.submit());
-}
-
-function validateRequiredString(value: string, fieldName: string): void {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new InputValidationError(`${fieldName} is required`);
-  }
 }

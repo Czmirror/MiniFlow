@@ -4,10 +4,10 @@ import type { RequestDto } from "@miniflow/shared";
 import { hasUnsavedRequest, resolveRequestEditor, transitionRequestEditor } from "../lib/requestEditor";
 import type { RequestEditorEvent, RequestEditorState, RequestLeaveIntent } from "../lib/requestEditor";
 
-/** sourceは編集可能な詳細だけを渡す。移動失敗は入力を残し、境界変更後の古い完了は新入力を消さない。 */
-export function useRequestEditor(scope: string, source: RequestDto | null, busy: boolean, onLeave: (intent: RequestLeaveIntent) => Promise<boolean>) {
+/** 編集可能な詳細と、競合後に参照用の入力を残した詳細を対象とする。移動失敗は入力を残し、境界変更後の古い完了は新入力を消さない。 */
+export function useRequestEditor(scope: string, source: RequestDto | null, busy: boolean, onLeave: (intent: RequestLeaveIntent) => Promise<boolean>, retained = false) {
   const [state, setState] = useState<RequestEditorState | null>(null);
-  const resolved = resolveRequestEditor(state, scope, source);
+  const resolved = resolveRequestEditor(state, scope, source, retained);
   const latest = useRef({ scope, source, state: resolved, busy, onLeave });
   latest.current = { scope, source, state: resolved, busy, onLeave };
   // 異なる認証境界の完了で、新しい移動ロックを解除しない。
@@ -15,8 +15,8 @@ export function useRequestEditor(scope: string, source: RequestDto | null, busy:
   const dirty = hasUnsavedRequest(resolved);
 
   useEffect(() => {
-    setState(previous => resolveRequestEditor(previous, scope, source));
-  }, [scope, source?.id, source?.title, source?.body]);
+    setState(previous => resolveRequestEditor(previous, scope, source, retained));
+  }, [scope, retained, source?.id, source?.version, source?.title, source?.body]);
 
   useEffect(() => {
     if (!dirty) return;

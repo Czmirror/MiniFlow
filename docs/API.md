@@ -1,6 +1,6 @@
 # MiniFlow HTTP API
 
-2026-10-26更新。現在の契約の正本はこの文書と [OpenAPI](openapi.yaml)。公開signupは提供しない。
+2026-12-27更新。現在の契約の正本はこの文書と [OpenAPI](openapi.yaml)。公開signupは提供しない。
 型の生成先は `src/shared/api-types.ts`、Web/API間の共有型は `packages/shared/src/index.ts`。
 
 ## 認証・セッション
@@ -39,12 +39,12 @@ CORSの読取制限を認証やCSRF防御の代わりに扱わない。
 | GET /requests/summary | 保護、認証userのteamと本人で全件集計 | 200、{total,mine,pending,approved,rejected,drafts} |
 | GET /requests | 保護、認証userのteamで絞る | 200、{items,page,limit,total} |
 | GET /requests/:id | 保護、同じteam | 200、{request,approvals} |
-| PATCH /requests/:id | 保護・変更、同teamの作成者またはAdmin、Draftのみ | 200、Request |
-| POST /requests/:id/submit | 保護・変更、同teamの作成者またはAdmin、Draftのみ | 200、Pending |
-| POST /requests/:id/approve | 保護・変更、同teamのApprover/Admin、自分の申請は不可、Pendingのみ | 200、Approved |
-| POST /requests/:id/reject | 保護・変更、同teamのApprover/Admin、自分の申請は不可、Pendingのみ | 200、Rejected |
-| POST /requests/:id/revise | 保護・変更、同teamの作成者またはAdmin、Rejectedのみ | 200、Draft |
-| POST /requests/:id/delete | 保護・変更、同teamの作成者またはAdmin、Draft/Rejectedのみ | 200、Deleted |
+| PATCH /requests/:id | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Draftのみ | 200、Request |
+| POST /requests/:id/submit | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Draftのみ | 200、Pending |
+| POST /requests/:id/approve | 保護・変更、expectedVersion、同teamのApprover/Admin、自分の申請は不可、Pendingのみ | 200、Approved |
+| POST /requests/:id/reject | 保護・変更、expectedVersion、同teamのApprover/Admin、自分の申請は不可、Pendingのみ | 200、Rejected |
+| POST /requests/:id/revise | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Rejectedのみ | 200、Draft |
+| POST /requests/:id/delete | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Draft/Rejectedのみ | 200、Deleted |
 
 旧 `POST /auth/register` は廃止し404を返す。初期管理者は [運用手順](runbook.md) のローカルCLIで作成する。Adminのユーザー管理範囲は全ユーザーであり、今回team限定Adminへ変更しない。
 
@@ -75,7 +75,7 @@ CORSの読取制限を認証やCSRF防御の代わりに扱わない。
 
 - AuthUser: id/email/displayName/language/teamId/role/isActive。passwordHashとsessionVersionは返さない。
 - UserManagement: AuthUserにcreatedAt/updatedAtをISO文字列で加える。
-- Request: id/teamId/createdBy/title/body/status/createdAt/updatedAt/deletedAt。詳細だけapprovalsを別配列で返す。
+- Request: id/version/teamId/createdBy/title/body/status/createdAt/updatedAt/deletedAt。詳細だけapprovalsを別配列で返す。
 - Approval: id/requestId/actedBy/actionType/reason/createdAt。
 
 エラーは `{error:{code,message,status}}`。400は入力違反、401は認証拒否、403は権限・Host/Origin・CSRF拒否、404は不在、409は状態違反・保存競合・重複email、500は内部障害。
@@ -85,7 +85,12 @@ CORSの読取制限を認証やCSRF防御の代わりに扱わない。
 
 submitはDraft→Pending、approve/rejectはPending→Approved/Rejected、reviseはRejected→Draft。差し戻し履歴は同じ申請で保持し、再提出後は同じ承認者が再決定できる。
 Approved/Deletedは終端。deleteはstatusとdeletedAtを同時に変更し、approve/rejectは状態変更と履歴追加を同一transactionに置く。
-全申請更新は、サーバー取得時の保存世代に一致するときだけ保存する。競合時は409で、状態と決定履歴を残さない。クライアントは自動再送せず再取得を案内する。
+作成時のversionは0。更新成功ごとに1増える。編集と5つの状態変更では、直前に確認した申請のversionをJSON本文のexpectedVersionとして必ず送る。新規作成は不要。
+非負整数（0〜2147483647）以外・省略は400 INVALID_INPUT。文字列を数値に変換しない。最大値の行は加算せず500で停止する。
+例：版3の編集は `{"title":"購入申請","expectedVersion":3}`、成功応答が版4なら続く提出は `{"expectedVersion":4}`。
+認可後に画面の版が一致しなければ409 VERSION_CONFLICT。DB保存直前に競合しても同じ応答とし、拒否した操作で申請も決裁履歴も変えない。
+版が正しく状態だけが不正な場合は409 STATE_CONFLICT。最新版の確認は認可を伴うGETのみ。自動で再送しない。
+旧クライアントは更新できない。編集中の作業を終えてからWebとAPIを同時に切り替える。[比較と再編集の仕様](specs/request-version-conflict.md)を参照。
 
 ## 第2段階の受け入れ条件
 
@@ -110,15 +115,14 @@ DBのsessionVersion追加はmigrationファイルを用意するが、既存DB�
 
 | 条件 | 仕様 |
 | --- | --- |
-| AC1 | edit/submit/approve/reject/revise/deleteのすべてで、サーバー取得後に先行更新があれば409。自動再試行しない。再取得を案内し、入力を勝手に再送しない |
+| AC1 | edit/submit/approve/reject/revise/deleteのすべてで、画面表示後に先行更新があれば409。自動再試行しない。再取得を案内し、入力を勝手に再送しない |
 | AC2 | approve/rejectの状態更新と履歴追加は原子的。片方だけ成功しない。競合の敗者は履歴を増やさない。再提出後の同一actor再決定は現行通り許可 |
 | AC3 | CSRF tokenは署名済みログインsessionに結び付ける。同じsessionの反復/並行取得で同じ値を返し、GETでcookieを書き換えない。別session/改ざん/欠落/旧ランダムtokenは403 |
 | AC4 | 複数タブ・同時取得・別タブ再login後も次の正規更新が可能。更新前に現在tokenを取得し、401では前段通りログインへ戻る。403/通信失敗を自動更新の再試行にしない |
 | AC5 | 成功イベントは保存完了後だけ記録。actor/action/requestの内部ID、相関ID、結果等の固定fieldだけ許可し、password/JWT/cookie/メール/申請本文/理由/例外全文を含めない。ログは永続監査台帳を保証しない |
-| AC6 | 既存role/team/owner・状態遷移・8時間期限・password全失効・Host/Origin境界を維持し、追加versionは内部保存用でDTOへ露出しない |
+| AC6 | 既存role/team/owner・状態遷移・8時間期限・password全失効・Host/Origin境界を維持し、申請のversionのみ公開し、sessionVersionは非公開 |
 
-入力の正本は現行API。新しい文字数・Unicode・password規則は追加しない。versionはDB取得の非負整数だけを内部で扱い、HTTPから指定させない。CSRF入力は定めた署名付き形式だけを検証し、不正入力で書き込まない。
-サーバー取得より前に別操作が終わった古い画面の内容まではAC1で検出しない。これを防ぐ公開version/If-Matchは別仕様とする。
+入力の正本は現行API。新しい文字数・Unicode・password規則は追加しない。CSRF入力は定めた署名付き形式だけを検証し、不正入力で書き込まない。
 
 ## 申請の用途別ページと全件集計
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RequestDetailDto } from "../../../packages/shared/src";
 import { currentRequestDetail } from "../../../apps/web/src/lib/currentRequestDetail";
 
-const detail: RequestDetailDto = { request: { id: "old-team", teamId: "team-1", createdBy: "applicant", title: "申請", body: "本文", status: "Draft", createdAt: "2026-10-27T00:00:00Z", updatedAt: "2026-10-27T00:00:00Z", deletedAt: null }, approvals: [] };
+const detail: RequestDetailDto = { request: { version: 0, id: "old-team", teamId: "team-1", createdBy: "applicant", title: "申請", body: "本文", status: "Draft", createdAt: "2026-10-27T00:00:00Z", updatedAt: "2026-10-27T00:00:00Z", deletedAt: null }, approvals: [] };
 
 describe("詳細取得の世代確認", () => {
   it("取得中に所属が変わった成功応答を破棄する", async () => {

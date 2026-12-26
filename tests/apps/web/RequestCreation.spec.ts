@@ -5,10 +5,10 @@ import { runRequestCreation } from "../../../apps/web/src/lib/requestCreation";
 import { ApiError } from "../../../apps/web/src/lib/apiTransport";
 
 const draft: RequestDto = {
-  id: "created-request", teamId: "team-1", createdBy: "applicant", title: "架空の申請", body: "架空の本文",
+  version: 0, id: "created-request", teamId: "team-1", createdBy: "applicant", title: "架空の申請", body: "架空の本文",
   status: "Draft", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z", deletedAt: null
 };
-const pending: RequestDto = { ...draft, status: "Pending" };
+const pending: RequestDto = { ...draft, version: 1, status: "Pending" };
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
@@ -17,7 +17,7 @@ function deferred<T>() {
 }
 function fixture() {
   const create = vi.fn(async () => draft);
-  const submit = vi.fn(async (_id: string) => pending);
+  const submit = vi.fn(async (_request: RequestDto) => pending);
   const onCreated = vi.fn((_request: RequestDto) => {});
   let current = true;
   return { create, submit, onCreated, isCurrent: () => current, invalidate: () => { current = false; } };
@@ -36,8 +36,8 @@ describe("申請作成と任意の提出", () => {
   it("作成を画面へ通知してから同じIDを1回だけ提出する", async () => {
     const f = fixture();
     const submitting = deferred<RequestDto>();
-    f.submit.mockImplementation(id => {
-      expect(id).toBe(draft.id);
+    f.submit.mockImplementation(request => {
+      expect(request).toBe(draft);
       expect(f.onCreated).toHaveBeenCalledExactlyOnceWith(draft);
       return submitting.promise;
     });
@@ -56,7 +56,7 @@ describe("申請作成と任意の提出", () => {
       expect(await runRequestCreation(f)).toEqual({ kind: "submission-unknown", request: draft, error });
       expect(f.onCreated).toHaveBeenCalledExactlyOnceWith(draft);
       expect(f.create).toHaveBeenCalledTimes(1);
-      expect(f.submit).toHaveBeenCalledExactlyOnceWith(draft.id);
+      expect(f.submit).toHaveBeenCalledExactlyOnceWith(draft);
     }
   );
 

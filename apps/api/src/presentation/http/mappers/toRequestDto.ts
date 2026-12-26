@@ -8,6 +8,7 @@ import type { Request } from "../../../domain/request/Request.js";
 export function toRequestDto(request: Request): RequestDto {
   return {
     id: request.id,
+    version: request.version,
     teamId: request.teamId,
     createdBy: request.createdBy,
     title: request.title,

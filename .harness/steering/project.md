@@ -147,7 +147,7 @@ Do NOT implement:
 
 ## 第3段階の変更
 
-- Requestの保存versionはrepositoryが成功時だけincrementし、全申請更新で比較する。DTOは内部versionを公開しない。
+- Requestの保存versionはrepositoryが成功時だけincrementし、全申請更新で比較する。申請DTOはversionを返す。認証のsessionVersionは非公開。
 - `infrastructure/auth/csrf.ts`はログインsessionに結び付けたHMACを扱い、Web apiTransportは未完了の同時取得だけ共有する。
 - `presentation/http/operationEvents.ts`は応答完了後の業務イベントを固定fieldで記録する。
 - `tests/integration/requestConcurrency.integration.ts`は専用DBへの明示起動用。既存.envを使わず、承認された使い捨てDBに限定する。
@@ -179,7 +179,7 @@ Do NOT implement:
 
 ## API内部の依存境界
 
-- `domain/errors/StateConflictError.ts`: 業務状態・保存競合の例外。HTTP 409への変換はHTTP routeが担当する。
+- `domain/errors/StateConflictError.ts`: 業務状態違反の例外。HTTP 409への変換はHTTP routeが担当する。
 - `application/ports/PasswordOperations.ts`: 認証usecaseが受け取る非同期hash・照合の契約。
 - `infrastructure/auth/password.ts`: 既存のbcrypt実装。HTTPとCLIの組立がusecaseへ明示的に渡す。
 - 試験と記録は`docs/tests/unit/api-dependency-boundaries.md`と`docs/work/api-dependency-boundaries/`。
@@ -257,3 +257,12 @@ Do NOT implement:
 
 - Clientの生成先はapps/api/src/generated/prismaで、Git管理せず明示生成する。infrastructure/db/createPrismaClient.tsはAPI・管理CLI・隔離DB試験が共有するアダプターの組立を担う。prisma.config.tsはCLIの接続設定を持つ。
 - 計画・検証・公開の支障一覧はdocs/work/prisma7-security/。本番依存の監査と全依存の監査、DB互換性の未検証を区別する。
+
+## 画面の版と保存競合（P0-1）
+
+- `apps/api/src/application/requests/loadForMutation.ts`: 更新対象を1回取得し、所属・操作権限を確認してから画面の版と比較する。
+- `apps/api/src/application/errors/RequestVersionConflictError.ts`: 画面の版違いと保存時の条件不一致を区別なく伝える。HTTPは409 VERSION_CONFLICT。
+- `apps/web/src/lib/requestApi.ts`: 更新直前の本人照合と表示済みの版の送信。作成は版不要。
+- `apps/web/src/lib/requestConflict.ts`: 編集元と、比較する最新の詳細・手元の入力を分離する。
+- `apps/web/src/components/RequestConflictPanel.tsx` と `apps/web/app/request-conflict.css`: 比較・破棄確認・再編集時の参照表示。再取得や保存は親に委ねる。
+- `tests/e2e/requestConflict.mjs`: 業務E2Eの2タブ保存と再編集。仕様は `docs/specs/request-version-conflict.md`。

@@ -9,7 +9,7 @@ import { approveRequest } from "../../apps/api/src/application/requests/ApproveR
 import { rejectRequest } from "../../apps/api/src/application/requests/RejectRequest";
 import { updateRequest } from "../../apps/api/src/application/requests/UpdateRequest";
 import { submitRequest } from "../../apps/api/src/application/requests/SubmitRequest";
-import { StateConflictError } from "../../apps/api/src/domain/errors/StateConflictError";
+import { RequestVersionConflictError } from "../../apps/api/src/application/errors/RequestVersionConflictError";
 
 const creator = "11111111-1111-1111-1111-111111111111", actor = "22222222-2222-2222-2222-222222222222";
 
@@ -41,18 +41,33 @@ async function main() {
     const results = await Promise.allSettled([a,b]);
     assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
     const failure = results.find(r => r.status === "rejected");
-    assert(failure?.status === "rejected" && failure.reason instanceof StateConflictError);
+    assert(failure?.status === "rejected" && failure.reason instanceof RequestVersionConflictError);
     passed++;
   }
   try {
+    // 同時実行ではなく、先の保存が完了した後で古い画面から別の編集を送る。
+    const initial = await seed();
+    const oldTab = {
+      id: initial.id, teamId: initial.teamId, expectedVersion: initial.version,
+      actorId: creator, actorRole: "Applicant" as const
+    };
+    const first = await updateRequest(repo, { ...oldTab, body: "3台" });
+    assert(first);
+    assert.equal(first.version, initial.version + 1);
+    await assert.rejects(updateRequest(repo, { ...oldTab, body: "2台" }), RequestVersionConflictError);
+    assert.deepEqual(await repo.findById(initial.id), first);
+    passed++;
+
     for (const other of [approveRequest, rejectRequest]) {
       const r = await seed(true), port = concurrentReads(repo);
-      await race(approveRequest(port,{ id:r.id, actorId:actor, actorRole:"Approver" }), other(port,{ id:r.id, actorId:actor, actorRole:"Approver" }));
+      const input = { id: r.id, teamId: r.teamId, expectedVersion: r.version, actorId: actor, actorRole: "Approver" as const };
+      await race(approveRequest(port, input), other(port, input));
       const saved = await repo.findById(r.id); assert(saved); assert.equal(saved.approvals.length,1); assert.equal(saved.version,r.version+1);
     }
     for (const submit of [false,true]) {
       const r = await seed(), port = concurrentReads(repo);
-      await race(updateRequest(port,{ id:r.id,title:"first" }), submit ? submitRequest(port,{id:r.id,actorId:creator,actorRole:"Applicant"}) : updateRequest(port,{id:r.id,title:"second"}));
+      const input = { id: r.id, teamId: r.teamId, expectedVersion: r.version, actorId: creator, actorRole: "Applicant" as const };
+      await race(updateRequest(port, { ...input, title: "first" }), submit ? submitRequest(port, input) : updateRequest(port, { ...input, title: "second" }));
       const saved = await repo.findById(r.id); assert(saved); assert.equal(saved.version,r.version+1);
     }
     const r = await seed(true);
@@ -60,12 +75,16 @@ async function main() {
     const rejection = await repo.reject(rejected.request,rejected.approval);
     const revised = await repo.update(rejection.revise());
     const pending = await repo.update(revised.submit());
+    await assert.rejects(approveRequest(repo, {
+      id: r.id, teamId: r.teamId, expectedVersion: r.version, actorId: actor, actorRole: "Approver"
+    }), RequestVersionConflictError);
+    assert.deepEqual(await repo.findById(r.id), pending);
     const approved = pending.approve({actorId:actor,approvalId:randomUUID()});
     const final = await repo.approve(approved.request,approved.approval);
     assert.equal(final.approvals.length,2); assert.equal(final.status,"Approved"); passed++;
     const draft = await seed();
     await repo.update(draft.delete());
-    await assert.rejects(repo.update(draft.update({title:"stale"})), StateConflictError);
+    await assert.rejects(repo.update(draft.update({title:"stale"})), RequestVersionConflictError);
     assert.equal((await repo.findById(draft.id))?.status,"Deleted"); passed++;
     // UUID型違反を履歴INSERTで発生させ、先行した状態/version更新もrollbackすることを確認する。
     const rollback = await seed(true);
@@ -73,7 +92,7 @@ async function main() {
     await assert.rejects(repo.approve(invalid.request,invalid.approval));
     const unchanged = await repo.findById(rollback.id); assert(unchanged);
     assert.equal(unchanged.status,"Pending"); assert.equal(unchanged.version,rollback.version); assert.equal(unchanged.approvals.length,0); passed++;
-    // 新しいDTOへの内部version露出はHTTP側の既存mapper試験で別に確認する。
+
     console.log(`isolated PostgreSQL concurrency/rollback: ${passed} scenarios passed`);
   } finally { await prisma.$disconnect(); }
 }

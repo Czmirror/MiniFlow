@@ -7,6 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { runAdminManagement } from "./adminManagement.mjs";
 import { runAccountSecurity } from "./accountSecurity.mjs";
+import { runRequestConflict } from "./requestConflict.mjs";
 
 if (!process.argv[2]) throw new Error("Pass the isolated Playwright tools directory");
 const requireTool = createRequire(join(resolve(process.argv[2]), "package.json"));
@@ -43,10 +44,14 @@ async function login(role, expectedFailure = () => false) {
     const target = new URL(route.request().url());
     return target.origin === origin ? route.continue() : route.abort();
   });
-  page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
-  page.on("pageerror", error => pageErrors.push(error.message));
+  function observe(tab) {
+    tab.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+    tab.on("pageerror", error => pageErrors.push(error.message));
+  }
+  observe(page);
+  context.on("page", observe);
   let authenticated = false;
-  page.on("response", response => {
+  context.on("response", response => {
     const target = new URL(response.url());
     const pathname = target.pathname;
     if (target.origin === origin && pathname.startsWith("/api/")) {
@@ -175,6 +180,7 @@ try {
   await expect(approver.page.getByRole("heading", { name: "ログイン", exact: true })).toBeVisible();
   assert.equal((await approver.context.cookies(origin)).some(cookie => cookie.name === "miniflow_auth"), false);
   passed("ログアウト時のCookie削除");
+  await runRequestConflict({ login, openRequest, expect, passed, state });
   result.admin = await runAdminManagement({ login, reloadAuthenticated, expect, passed, output, origin });
   // 完了した業務・管理画面のcontextを解放し、本人設定の2セッションだけを残す。
   for (const context of contexts.splice(0)) await context.close();
@@ -184,7 +190,9 @@ try {
   assert.deepEqual(httpErrors.filter(item => !item.expected), []);
   assert.equal(httpErrors.filter(item => item.status === 403).length, 2 + result.admin.forbiddenChecks);
   assert.equal(httpErrors.filter(item => item.status === 400).length, 1 + result.account.rejectedRequests);
-  assert.equal(consoleErrors.filter(message => !/status of (400|401|403)/.test(message)).length, 0);
+  assert.equal(httpErrors.filter(item => item.status === 409).length, 1);
+  assert(consoleErrors.filter(message => /status of 409/.test(message)).length <= 1);
+  assert.equal(consoleErrors.filter(message => !/status of (400|401|403|409)/.test(message)).length, 0);
   assert(consoleErrors.length <= httpErrors.length);
   assert(apiResponsesChecked > 0);
   assert.deepEqual(cachePolicyFailures, []);

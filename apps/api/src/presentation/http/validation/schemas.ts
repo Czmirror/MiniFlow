@@ -1,4 +1,6 @@
 /** HTTP入口の実行時schema。未知fieldは互換性のため許容するが、routeは許可fieldだけを渡す。 */
+import { maxRequestVersion } from "../../../application/requests/loadForMutation.js";
+
 const text = { type: "string" };
 const nonBlank = { type: "string", pattern: "\\S" };
 const profile = {
@@ -23,8 +25,10 @@ export const createUserSchema = { body: objectBody({ ...assignment, email: text,
 export const idParams = objectBody({ id: { type: "string", pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" } }, ["id"]);
 export const userUpdateSchema = { params: idParams, body: objectBody(managed) };
 export const createRequestSchema = { body: objectBody({ title: nonBlank, body: nonBlank }, ["title", "body"]) };
-export const updateRequestSchema = { params: idParams, body: { ...objectBody({ title: nonBlank, body: nonBlank }), anyOf: [{ required: ["title"] }, { required: ["body"] }] } };
-export const decisionSchema = { params: idParams, body: objectBody({ reason: text }) };
+const expectedVersion = { type: "integer", minimum: 0, maximum: maxRequestVersion };
+export const versionSchema = { params: idParams, body: objectBody({ expectedVersion }, ["expectedVersion"]) };
+export const updateRequestSchema = { params: idParams, body: { ...objectBody({ title: nonBlank, body: nonBlank, expectedVersion }, ["expectedVersion"]), anyOf: [{ required: ["title"] }, { required: ["body"] }] } };
+export const decisionSchema = { params: idParams, body: objectBody({ reason: text, expectedVersion }, ["expectedVersion"]) };
 export const requestSummarySchema = { querystring: { type: "object", properties: {}, additionalProperties: false } };
 export const requestListSchema = { querystring: objectBody({
   scope: { type: "string", enum: ["all", "mine", "pendingApprovals"] },

@@ -295,7 +295,13 @@ export interface components {
         RequestStatus: "Draft" | "Pending" | "Approved" | "Rejected" | "Deleted";
         /** @enum {string} */
         ApprovalActionType: "Approved" | "Rejected";
+        /** @description Version of the request that the client viewed. */
+        RequestVersion: number;
+        VersionBody: {
+            expectedVersion: components["schemas"]["RequestVersion"];
+        };
         Request: {
+            version: components["schemas"]["RequestVersion"];
             id: components["schemas"]["Uuid"];
             teamId: string;
             title: string;
@@ -353,10 +359,16 @@ export interface components {
             body: string;
         };
         UpdateRequestBody: {
-            title?: string;
+            expectedVersion: components["schemas"]["RequestVersion"];
+            title: string;
             body?: string;
-        } | unknown | unknown;
+        } | {
+            expectedVersion: components["schemas"]["RequestVersion"];
+            title?: string;
+            body: string;
+        };
         DecisionBody: {
+            expectedVersion: components["schemas"]["RequestVersion"];
             reason?: string;
         };
         ErrorObject: {
@@ -737,7 +749,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -765,7 +781,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["DecisionBody"];
             };
@@ -797,7 +813,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["DecisionBody"];
             };
@@ -829,7 +845,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -857,7 +877,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

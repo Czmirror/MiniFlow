@@ -5,6 +5,8 @@ import type { Labels } from "../lib/messages";
 import type { RequestEditForm } from "../lib/requestEditor";
 import { requestDetailPresentation } from "../lib/requestDetailPresentation";
 import { formatDate } from "../lib/displayFormat";
+import { canEditDraft, type Reference } from "../lib/requestConflict";
+import { InputReference } from "./RequestConflictPanel";
 import { canDeleteRequest } from "../lib/canDeleteRequest";
 import { RequestDeleteAction } from "./RequestDeleteAction";
 import { StatusBadge } from "./StatusBadge";
@@ -13,6 +15,7 @@ import { RequestApprovalHistory } from "./RequestApprovalHistory";
 
 /** 現在の申請だけを描画する。取得中・失敗・未選択を成功表示から分ける。 */
 export function RequestDetailView(props: {
+  reference?: Reference | null;
   labels: Labels; approvals: ApprovalDto[]; currentUser: AuthUserDto; decisionReason: string; loading: boolean;
   request: RequestDto | null; detailLoading?: boolean; detailFailed?: boolean; onRetry?: () => void;
   onBack: () => void; onDelete: () => void; onDecision: (action: "approve" | "reject") => void;
@@ -31,7 +34,7 @@ export function RequestDetailView(props: {
     </section>;
   }
   const { history, rejection } = requestDetailPresentation(request.status, approvals);
-  const canEdit = request.status === "Draft" && (request.createdBy === currentUser.id || currentUser.role === "Admin");
+  const canEdit = canEditDraft(request, currentUser);
   return <div className="screen-grid request-detail">
     <section className="detail-header">
       <div><p className="eyebrow">{labels.requestDetail}</p><h2>{request.title}</h2><p className="detail-help">{labels.detailHelp}</p><span className="detail-id">{request.id}</span></div>
@@ -40,6 +43,7 @@ export function RequestDetailView(props: {
     {rejection ? <section className="rejection-summary" aria-label={labels.rejectionReason}>
       <h3>{labels.rejectionReason}</h3><p>{rejection.reason || labels.noReason}</p>
     </section> : null}
+    {props.reference ? <InputReference labels={labels} input={props.reference} /> : null}
     <section className="detail-layout">
       <div className="detail-main">
           {canEdit ? (
@@ -48,6 +52,7 @@ export function RequestDetailView(props: {
                 <span>{labels.title}</span>
                 <input
                   disabled={loading}
+                  autoFocus={!!props.reference}
                   value={editForm.title}
                   onChange={(event) => onEditChange({ ...editForm, title: event.target.value })}
                 />

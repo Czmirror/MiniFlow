@@ -13,7 +13,14 @@ export type CreateRequestInput = {
 
 export type RequestStatus = "Draft" | "Pending" | "Approved" | "Rejected" | "Deleted";
 
+/** 既存の申請を変更するときは、画面で確認した版を指定する。0も有効。 */
+export type RequestVersionInput = { expectedVersion: number };
+export type EditRequestInput = RequestVersionInput & { title?: string; body?: string };
+export type DecisionInput = RequestVersionInput & { reason?: string };
+
+/** 申請の保存時点の情報。versionは同じ申請の更新成功時だけ進む。 */
 export type RequestDto = {
+  version: number;
   id: string;
   teamId: string;
   createdBy: string;

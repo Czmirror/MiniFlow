@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { hasUnsavedRequest, resolveRequestEditor, transitionRequestEditor } from "../../../apps/web/src/lib/requestEditor";
 import { messages } from "../../../apps/web/src/lib/messages";
-const source = { id: "fixture-request", title: "架空の下書き", body: "架空の本文\n2行目" };
+const source = { version: 0, id: "fixture-request", title: "架空の下書き", body: "架空の本文\n2行目" };
 const scope = JSON.stringify([1, "fixture-user", "team-1", "Admin"]);
 const initial = () => resolveRequestEditor(null, scope, source)!;
 const dirty = () => transitionRequestEditor(initial(), { type: "edit", form: { ...source, title: "編集中" } }, false).state!;

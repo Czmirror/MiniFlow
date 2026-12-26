@@ -10,7 +10,7 @@ const { renderToStaticMarkup } = webRequire("react-dom/server");
 const componentPath = "../../../apps/web/src/components/MiniFlowApp";
 
 const stats = { total: 3, mine: 1, pending: 1, approved: 1, rejected: 0, drafts: 1 };
-const pending = [{ id: "fixture-request", teamId: "team-1", createdBy: "fixture-applicant", title: "Fixture request", body: "fixture", status: "Pending", createdAt: "2026-10-27T00:00:00Z", updatedAt: "2026-10-27T00:00:00Z", deletedAt: null }];
+const pending = [{ version: 0, id: "fixture-request", teamId: "team-1", createdBy: "fixture-applicant", title: "Fixture request", body: "fixture", status: "Pending", createdAt: "2026-10-27T00:00:00Z", updatedAt: "2026-10-27T00:00:00Z", deletedAt: null }];
 
 describe("画面ごとの表示言語", () => {
   it("交互に作った日英の画面要素を後から描画しても、見出し・表・状態・操作の言語を維持する", async () => {

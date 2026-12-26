@@ -141,6 +141,7 @@ describe("apps/api approval use cases", () => {
     );
 
     const approved = await approveRequest(repository, {
+      teamId: "team-1", expectedVersion: 0,
       id: "request-1",
       actorId: "approver-1",
       actorRole: "Approver"
@@ -162,7 +163,7 @@ describe("apps/api approval use cases", () => {
     );
 
     await expect(
-      approveRequest(repository, { id: "request-1", actorId: "approver-1", actorRole: "Approver" })
+      approveRequest(repository, { teamId: "team-1", expectedVersion: 0, id: "request-1", actorId: "approver-1", actorRole: "Approver" })
     ).rejects.toBeInstanceOf(AuthorizationError);
     expect(repository.approveCalled).toBe(0);
   });
@@ -177,7 +178,7 @@ describe("apps/api approval use cases", () => {
     );
 
     await expect(
-      approveRequest(repository, { id: "request-1", actorId: "approver-1", actorRole: "Applicant" })
+      approveRequest(repository, { teamId: "team-1", expectedVersion: 0, id: "request-1", actorId: "approver-1", actorRole: "Applicant" })
     ).rejects.toBeInstanceOf(AuthorizationError);
     expect(repository.approveCalled).toBe(0);
   });
@@ -187,6 +188,7 @@ describe("apps/api approval use cases", () => {
     repository.seed(Request.rehydrate({ ...baseRequestParams(), status: "Draft" }));
 
     const submitted = await submitRequest(repository, {
+      teamId: "team-1", expectedVersion: 0,
       id: "request-1",
       actorId: "11111111-1111-1111-1111-111111111111",
       actorRole: "Applicant"
@@ -202,6 +204,7 @@ describe("apps/api approval use cases", () => {
 
     await expect(
       submitRequest(repository, {
+        teamId: "team-1", expectedVersion: 0,
         id: "request-1",
         actorId: "other-user",
         actorRole: "Applicant"

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { requestInState } from "../../../support/requests";
 import { Request } from "../../../../apps/api/src/domain/request/Request";
 import { PrismaRequestRepository } from "../../../../apps/api/src/infrastructure/repositories/PrismaRequestRepository";
-import { StateConflictError } from "../../../../apps/api/src/domain/errors/StateConflictError";
+import { RequestVersionConflictError } from "../../../../apps/api/src/application/errors/RequestVersionConflictError";
 
 describe("申請の保存version", () => {
   it("取得versionは全遷移で保持し、作成時は0", () => {
@@ -27,7 +27,7 @@ describe("申請の保存version", () => {
   it("条件不一致だけを競合へ変え、未知DB障害はそのまま伝える", async () => {
     const update = vi.fn().mockRejectedValueOnce({code:"P2025"}).mockRejectedValueOnce(new Error("storage unavailable"));
     const repo = new PrismaRequestRepository({requestRecord:{update}} as never);
-    await expect(repo.update(requestInState())).rejects.toBeInstanceOf(StateConflictError);
+    await expect(repo.update(requestInState())).rejects.toBeInstanceOf(RequestVersionConflictError);
     await expect(repo.update(requestInState())).rejects.toThrow("storage unavailable");
   });
 });

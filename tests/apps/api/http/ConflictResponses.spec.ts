@@ -20,10 +20,10 @@ describe("競合例外のHTTP変換", () => {
       const created = await f.server.inject({ method: "POST", url: "http://localhost:3001/requests", headers, payload: { title: "架空申請", body: "fixture" } });
       expect(created.statusCode).toBe(201);
       const id = created.json().id;
-      const submit = () => f.server.inject({ method: "POST", url: `http://localhost:3001/requests/${id}/submit`, headers });
-      expect((await submit()).statusCode).toBe(200);
+      const submit = (expectedVersion: number) => f.server.inject({ method: "POST", url: `http://localhost:3001/requests/${id}/submit`, headers, payload: { expectedVersion } });
+      expect((await submit(0)).statusCode).toBe(200);
       const writes = f.requests.writes.length;
-      const repeated = await submit();
+      const repeated = await submit(1);
       expect(repeated.statusCode).toBe(409);
       expect(repeated.json()).toEqual({ error: { code: "STATE_CONFLICT", message: "submit is only allowed in Draft", status: 409 } });
       expect(f.requests.writes).toHaveLength(writes);

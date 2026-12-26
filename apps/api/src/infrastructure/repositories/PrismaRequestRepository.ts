@@ -1,5 +1,5 @@
 /** 申請のPrisma保存を担う。全更新は取得versionで競合を検知し、決定履歴は状態と同じtransactionへ保存する。 */
-import { StateConflictError } from "../../domain/errors/StateConflictError.js";
+import { RequestVersionConflictError } from "../../application/errors/RequestVersionConflictError.js";
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import type { RequestRepository, NormalizedListRequestsInput } from "../../application/ports/RequestRepository.js";
 import type { RequestSummary } from "@miniflow/shared";
@@ -262,7 +262,7 @@ export class PrismaRequestRepository implements RequestRepository {
 /** 条件付き更新の不一致だけを409へ変換し、他のDB障害は呼出元へ伝える。 */
 function rethrowConflict(error: unknown): never {
   if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") {
-    throw new StateConflictError("request changed; reload it before trying again");
+    throw new RequestVersionConflictError();
   }
   throw error;
 }

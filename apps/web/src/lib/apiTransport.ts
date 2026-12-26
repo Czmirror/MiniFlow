@@ -7,7 +7,7 @@ let sessionGeneration = 0;
 
 /** APIの失敗をHTTP status付きで伝える。通信失敗は元の例外として扱う。 */
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -43,8 +43,12 @@ export async function csrfHeaders(apiBaseUrl: string): Promise<Record<string, st
 export async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     if (response.status === 401) clearCsrfToken();
-    const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new ApiError(payload?.error?.message ?? `API request failed with status ${response.status}`, response.status);
+    const payload = (await response.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
+    throw new ApiError(
+      typeof payload?.error?.message === "string" ? payload.error.message : `API request failed with status ${response.status}`,
+      response.status,
+      typeof payload?.error?.code === "string" ? payload.error.code : undefined
+    );
   }
   return (await response.json()) as T;
 }

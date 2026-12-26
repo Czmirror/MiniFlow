@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import type { CreateRequestInput, RequestDto } from "@miniflow/shared";
+import type { AuthUserDto, CreateRequestInput, RequestDto } from "@miniflow/shared";
 import { createRequest } from "../lib/requestApi";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001";
@@ -12,7 +12,7 @@ const initialForm: CreateRequestInput = {
   body: "Create the first request through the API."
 };
 
-export function CreateRequestPanel() {
+export function CreateRequestPanel({ currentUser }: { currentUser: AuthUserDto }) {
   const [form, setForm] = useState<CreateRequestInput>(initialForm);
   const [createdRequest, setCreatedRequest] = useState<RequestDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export function CreateRequestPanel() {
     setError(null);
 
     try {
-      const response = await createRequest(apiBaseUrl, form);
+      const response = await createRequest(apiBaseUrl, currentUser, form);
       setCreatedRequest(response);
     } catch (caughtError) {
       setCreatedRequest(null);
