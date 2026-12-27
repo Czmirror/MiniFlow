@@ -1,16 +1,15 @@
 /** Draftの編集内容を検証して保存する。空白の指定値はドメインの一般例外に達する前に400で拒否する。 */
 import { InputValidationError } from "../errors/InputValidationError.js";
 import type { RequestRepository } from "../ports/RequestRepository.js";
+import { loadForMutation, type MutationInput } from "./loadForMutation.js";
 
-export type UpdateRequestInput = {
-  id: string;
+export type UpdateRequestInput = MutationInput & {
   title?: string;
   body?: string;
 };
 
+/** 変更項目を限定し、認可・照合した下書きの未指定項目は維持する。 */
 export async function updateRequest(repository: RequestRepository, input: UpdateRequestInput) {
-  validateRequiredString(input.id, "request id");
-
   if (typeof input.title !== "string" && typeof input.body !== "string") {
     throw new InputValidationError("title or body is required");
   }
@@ -21,7 +20,7 @@ export async function updateRequest(repository: RequestRepository, input: Update
     }
   }
 
-  const request = await repository.findById(input.id.trim());
+  const request = await loadForMutation(repository, input, "manage");
   if (!request) {
     return null;
   }
@@ -32,10 +31,4 @@ export async function updateRequest(repository: RequestRepository, input: Update
   });
 
   return repository.update(nextRequest);
-}
-
-function validateRequiredString(value: string, fieldName: string): void {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new InputValidationError(`${fieldName} is required`);
-  }
 }

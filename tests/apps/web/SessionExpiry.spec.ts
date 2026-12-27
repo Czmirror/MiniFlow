@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, clearCsrfToken, csrfHeaders } from "../../../apps/web/src/lib/apiTransport";
 import { fetchCurrentUser, listUsers, logout, updateAccount } from "../../../apps/web/src/lib/authApi";
 import { listRequests, updateRequest } from "../../../apps/web/src/lib/requestApi";
+const actor = { id: "owner", role: "Applicant" as const, teamId: "team-1" };
 const api = "http://fixture.invalid";
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -11,10 +12,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Webの認証とCSRF取得", () => {
   it.each([
-    ["申請一覧", () => listRequests(api), false], ["申請更新", () => updateRequest(api, "fixture-id", { title: "更新" }), true],
+    ["申請一覧", () => listRequests(api), false], ["申請更新", () => updateRequest(api, actor, { id: "fixture-id", version: 0 }, { title: "更新" }), true],
     ["アカウント更新", () => updateAccount(api, {}), true], ["ユーザー一覧", () => listUsers(api), false], ["ログアウト", () => logout(api), true]
   ] as const)("%sの401をstatus付きで伝える", async (_name, operation, mutation) => {
     if (mutation) fetchMock.mockResolvedValueOnce(json({ csrfToken: "fixture-token" }));
+    if (_name === "申請更新") fetchMock.mockResolvedValueOnce(json(actor));
     fetchMock.mockResolvedValueOnce(new Response("not JSON", { status: 401 }));
     await expect(operation()).rejects.toMatchObject({ name: "ApiError", status: 401 });
   });

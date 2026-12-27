@@ -282,6 +282,12 @@ paths:
           csrfHeader: []
       parameters:
         - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionBody"
       responses:
         "200":
           description: OK
@@ -313,7 +319,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/RequestId"
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
@@ -349,7 +355,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/RequestId"
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
@@ -384,6 +390,12 @@ paths:
           csrfHeader: []
       parameters:
         - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionBody"
       responses:
         "200":
           description: OK
@@ -414,6 +426,12 @@ paths:
           csrfHeader: []
       parameters:
         - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionBody"
       responses:
         "200":
           description: OK
@@ -681,6 +699,13 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
           examples:
+            versionConflict:
+              summary: The displayed request has changed (request mutations only).
+              value:
+                error:
+                  code: VERSION_CONFLICT
+                  message: request has changed
+                  status: 409
             conflict:
               value:
                 error:
@@ -727,9 +752,21 @@ components:
       enum:
         - Approved
         - Rejected
+    RequestVersion:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+      description: Version of the request that the client viewed.
+    VersionBody:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion:
+          $ref: "#/components/schemas/RequestVersion"
     Request:
       type: object
       required:
+        - version
         - id
         - teamId
         - title
@@ -739,6 +776,8 @@ components:
         - createdAt
         - updatedAt
       properties:
+        version:
+          $ref: "#/components/schemas/RequestVersion"
         id:
           $ref: "#/components/schemas/Uuid"
         teamId:
@@ -879,24 +918,39 @@ components:
           minLength: 1
           pattern: \S
     UpdateRequestBody:
-      type: object
-      properties:
-        title:
-          type: string
-          minLength: 1
-          pattern: \S
-        body:
-          type: string
-          minLength: 1
-          pattern: \S
       anyOf:
-        - required:
-            - title
-        - required:
-            - body
+        - type: object
+          required: [expectedVersion, title]
+          properties:
+            expectedVersion:
+              $ref: "#/components/schemas/RequestVersion"
+            title:
+              type: string
+              minLength: 1
+              pattern: \S
+            body:
+              type: string
+              minLength: 1
+              pattern: \S
+        - type: object
+          required: [expectedVersion, body]
+          properties:
+            expectedVersion:
+              $ref: "#/components/schemas/RequestVersion"
+            title:
+              type: string
+              minLength: 1
+              pattern: \S
+            body:
+              type: string
+              minLength: 1
+              pattern: \S
     DecisionBody:
       type: object
+      required: [expectedVersion]
       properties:
+        expectedVersion:
+          $ref: "#/components/schemas/RequestVersion"
         reason:
           type: string
     ErrorObject:

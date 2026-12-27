@@ -2,6 +2,7 @@
  * 現行APIの申請テストに、固定時刻の実ドメインと置換可能な保存先を提供する。
  * I/Oだけをメモリに置き換え、状態遷移・認可は本番実装を呼び出す。
  */
+import { RequestVersionConflictError } from "../../apps/api/src/application/errors/RequestVersionConflictError";
 import type { NormalizedListRequestsInput, RequestRepository } from "../../apps/api/src/application/ports/RequestRepository";
 import { Request } from "../../apps/api/src/domain/request/Request";
 import type { Status } from "../../apps/api/src/domain/request/Status";
@@ -25,7 +26,7 @@ export function requestInState(status: Status = "Draft"): Request {
   }
 }
 
-/** 保存結果と回数を観測するfake。DBの制約・競合・検索条件は保証しない。 */
+/** 保存結果と回数を観測するfake。DBの原子性・制約・検索条件は保証しない。 */
 export class InMemoryRequestRepository implements RequestRepository {
   readonly records = new Map<string, Request>();
   readonly writes: Request[] = [];
@@ -39,9 +40,9 @@ export class InMemoryRequestRepository implements RequestRepository {
   }
 
   async create(request: Request): Promise<Request> { return this.persist(request); }
-  async update(request: Request): Promise<Request> { return this.persist(request); }
-  async approve(request: Request): Promise<Request> { return this.persist(request); }
-  async reject(request: Request): Promise<Request> { return this.persist(request); }
+  async update(request: Request): Promise<Request> { return this.replace(request); }
+  async approve(request: Request): Promise<Request> { return this.replace(request); }
+  async reject(request: Request): Promise<Request> { return this.replace(request); }
 
   async summary(teamId: string, actorId: string) {
     const items = [...this.records.values()].filter(r => r.teamId === teamId && r.status !== "Deleted");
@@ -59,6 +60,11 @@ export class InMemoryRequestRepository implements RequestRepository {
       && (!input.to || r.createdAt <= new Date(input.to)))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
     return { items: items.slice((input.page - 1) * input.limit, input.page * input.limit), page: input.page, limit: input.limit, total: items.length };
+  }
+
+  private replace(request: Request): Request {
+    if (this.records.get(request.id)?.version !== request.version) throw new RequestVersionConflictError();
+    return this.persist(Request.rehydrate({ ...request, version: request.version + 1 }));
   }
 
   private persist(request: Request): Request {

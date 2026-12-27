@@ -13,7 +13,7 @@ export type RequestCreationResult =
  */
 export async function runRequestCreation(options: {
   create: () => Promise<RequestDto>;
-  submit?: (id: string) => Promise<RequestDto>;
+  submit?: (request: RequestDto) => Promise<RequestDto>;
   onCreated: (request: RequestDto) => void;
   isCurrent: () => boolean;
 }): Promise<RequestCreationResult | null> {
@@ -30,7 +30,7 @@ export async function runRequestCreation(options: {
   if (!options.submit) return { kind: "saved", request: created };
 
   try {
-    const submitted = await options.submit(created.id);
+    const submitted = await options.submit(created);
     return options.isCurrent() ? { kind: "submitted", request: submitted } : null;
   } catch (error) {
     // 提出失敗を作成失敗へ戻すと、再操作で別の申請を作ってしまう。

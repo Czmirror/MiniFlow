@@ -1,0 +1,113 @@
+/* 申請詳細の比較と再編集用。通常の詳細と同じ色・余白を使い、異なる項目だけを並べる。 */
+.conflict, .input-reference {
+  --compare-padding: var(--space-6);
+  overflow-wrap: anywhere;
+}
+.conflict .detail-header { padding-bottom: 0; border: 0; }
+.request-detail .detail-header h2, .conflict-notice h3 { text-wrap: balance; }
+.conflict .detail-header .status { align-self: flex-start; }
+.conflict :is(h3, h4, p), .input-reference :is(h3, p) { margin: 0; }
+.conflict .eyebrow { margin-bottom: var(--space-2); }
+.conflict svg { flex: none; }
+.conflict-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--compare-padding);
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning-soft) 74%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warning) 25%, var(--warning-soft));
+  border-radius: var(--radius-panel);
+  scroll-margin-top: var(--space-6);
+}
+.conflict-notice svg { margin-top: var(--space-1); }
+.conflict-notice h3 { font-size: var(--text-base); }
+.conflict-notice p { font-size: var(--text-sm); margin-top: var(--space-1); }
+.comparison, .input-reference {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+.comparison > header, .comparison > footer, .compare-buttons, .compare-buttons .button, .compare-version header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.comparison > header, .comparison > footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--compare-padding);
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.comparison > header { border-bottom: 1px solid var(--line); }
+.comparison > header h3 { font-size: var(--text-lg); color: var(--ink); }
+.compare-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--compare-padding);
+}
+.compare-fields h4 { font-size: var(--text-sm); margin-bottom: var(--space-2); }
+.compare-fields h4 span {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  background: var(--surface-muted);
+}
+.compare-fields h4 .different { color: var(--warning); background: var(--warning-soft); }
+.compare-fields p, .input-reference p, .input-reference strong { white-space: pre-wrap; line-height: 1.85; }
+.compare-pair, .compare-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.compare-version {
+  --tone: var(--ink-muted);
+  --tint: var(--surface-muted);
+  padding: var(--space-4) var(--compare-padding);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+}
+.compare-version.latest {
+  --tone: var(--accent);
+  --tint: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 55%, var(--surface)), var(--surface));
+}
+.compare-version header { color: var(--tone); margin-bottom: var(--space-4); }
+.compare-version svg {
+  box-sizing: content-box;
+  background: var(--tint);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+}
+.compare-version small { display: block; font-size: var(--text-xs); color: var(--ink-muted); }
+.comparison > footer { padding-block: var(--compare-padding); border-top: 1px solid var(--line); }
+.comparison > footer strong { color: var(--ink); }
+.compare-buttons { flex-wrap: wrap; margin-left: auto; }
+.compare-buttons .button { justify-content: center; }
+.compare-meta { gap: var(--space-8); font-size: var(--text-sm); }
+.compare-meta h3 { font-size: var(--text-base); }
+.compare-meta dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-6); }
+.compare-meta dt { color: var(--ink-muted); }
+.compare-meta dd { margin: 0; }
+.compare-meta .empty-state { text-align: left; padding: 0; border: 0; background: none; box-shadow: none; }
+.input-reference { padding: var(--compare-padding); display: grid; gap: var(--space-2); }
+.input-reference h3, .input-reference summary { color: var(--ink-muted); font-size: var(--text-sm); }
+.input-reference summary { cursor: pointer; }
+@media (max-width: 720px) {
+  .conflict, .input-reference { --compare-padding: var(--space-4); }
+  .conflict, .compare-fields { gap: var(--space-4); }
+  .conflict-notice { gap: var(--space-2); }
+  .conflict .detail-header { flex-direction: column-reverse; gap: var(--space-2); }
+  .request-detail .detail-header h2 { font-size: 1.375rem; }
+  .comparison > header { gap: var(--space-1); }
+  .compare-pair, .compare-meta { grid-template-columns: minmax(0, 1fr); }
+  .compare-buttons { flex-direction: column-reverse; align-items: stretch; width: 100%; }
+  .compare-version header { margin-bottom: var(--space-2); }
+}

@@ -63,9 +63,9 @@ describe("HTTPのteamと管理者境界", () => {
     const headers = await fixture.login(role);
     const responses = [
       await fixture.server.inject({ url: url(`/requests/${requestId}`), headers }),
-      await fixture.server.inject({ method: "PATCH", url: url(`/requests/${requestId}`), headers, payload: { title: "changed" } })
+      await fixture.server.inject({ method: "PATCH", url: url(`/requests/${requestId}`), headers, payload: { title: "changed", expectedVersion: 9 } })
     ];
-    for (const action of ["submit", "approve", "reject", "revise", "delete"]) responses.push(await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers }));
+    for (const action of ["submit", "approve", "reject", "revise", "delete"]) responses.push(await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers, payload: { expectedVersion: 9 } }));
     expect(responses.map(r => r.statusCode)).toEqual(Array(7).fill(403));
     expect(fixture.requests.writes).toHaveLength(0);
   });
@@ -73,19 +73,19 @@ describe("HTTPのteamと管理者境界", () => {
   it("同じチームでも他人の編集・提出・修正・削除を拒否する", async () => {
     const headers = await fixture.login("Approver");
     seed();
-    expect((await fixture.server.inject({ method: "PATCH", url: url(`/requests/${requestId}`), headers, payload: { title: "changed" } })).statusCode).toBe(403);
-    for (const action of ["submit", "delete"]) expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers })).statusCode).toBe(403);
+    expect((await fixture.server.inject({ method: "PATCH", url: url(`/requests/${requestId}`), headers, payload: { title: "changed", expectedVersion: 9 } })).statusCode).toBe(403);
+    for (const action of ["submit", "delete"]) expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers, payload: { expectedVersion: 9 } })).statusCode).toBe(403);
     seed("Rejected");
-    expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/revise`), headers })).statusCode).toBe(403);
+    expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/revise`), headers, payload: { expectedVersion: 9 } })).statusCode).toBe(403);
     expect(fixture.requests.writes).toHaveLength(0);
   });
 
   it("Applicantの決定と自己決定を拒否し、Approverの承認は通す", async () => {
     seed("Pending");
     const own = await fixture.login();
-    for (const action of ["approve", "reject"]) expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers: own })).statusCode).toBe(403);
+    for (const action of ["approve", "reject"]) expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers: own, payload: { expectedVersion: 9 } })).statusCode).toBe(403);
     const approver = await fixture.login("Approver");
-    expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/approve`), headers: approver })).statusCode).toBe(200);
+    expect((await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/approve`), headers: approver, payload: { expectedVersion: 0 } })).statusCode).toBe(200);
     expect(fixture.requests.writes).toHaveLength(1);
   });
 });

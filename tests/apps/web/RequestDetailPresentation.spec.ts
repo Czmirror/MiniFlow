@@ -12,7 +12,7 @@ const { renderToStaticMarkup } = webRequire("react-dom/server");
 const decision = (id: string, createdAt: string, actionType: ApprovalDto["actionType"] = "Rejected", reason = id): ApprovalDto => ({ id, requestId: "fixture", actedBy: "fixture-actor", createdAt, actionType, reason });
 const first = decision("first", "2026-10-28T00:00:00Z");
 const last = decision("last", "2026-10-30T00:00:00Z");
-const request: RequestDto = { id: "fixture", teamId: "team-1", createdBy: "owner", title: "長い件名 <fixture>", body: "本文 <script>fixture</script>\n2行目", status: "Rejected", createdAt: first.createdAt, updatedAt: last.createdAt, deletedAt: null };
+const request: RequestDto = { version: 0, id: "fixture", teamId: "team-1", createdBy: "owner", title: "長い件名 <fixture>", body: "本文 <script>fixture</script>\n2行目", status: "Rejected", createdAt: first.createdAt, updatedAt: last.createdAt, deletedAt: null };
 const user: AuthUserDto = { id: "owner", teamId: "team-1", email: "fixture@example.test", displayName: null, language: "ja", role: "Applicant", isActive: true };
 const props = { labels: messages.ja, approvals: [last, first], currentUser: user, decisionReason: "", loading: false, request, editForm: { title: request.title, body: request.body }, onEditChange: () => {}, onBack: () => {}, onDelete: () => {}, onDecision: () => {}, onDecisionReasonChange: () => {}, onReviseRequest: () => {}, onSubmitRequest: () => {}, onUpdateRequest: () => {} };
 const detailPath = "../../../apps/web/src/components/RequestDetailView";

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import type { ApprovalDto, RequestDetailDto, RequestDto } from "@miniflow/shared";
+import type { AuthUserDto, ApprovalDto, RequestDetailDto, RequestDto } from "@miniflow/shared";
 import {
   getRequest,
   listRequests,
@@ -17,7 +17,7 @@ const defaultTeamId = "team-1";
  * This panel is intentionally broad rather than split into many components so
  * the current workflow can be inspected in one place while the UI is still MVP-sized.
  */
-export function RequestWorkflowPanel() {
+export function RequestWorkflowPanel({ currentUser }: { currentUser: AuthUserDto }) {
   const [teamId] = useState(defaultTeamId);
   const [requests, setRequests] = useState<RequestDto[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
@@ -106,7 +106,7 @@ export function RequestWorkflowPanel() {
     setError(null);
 
     try {
-      const request = await updateRequest(apiBaseUrl, selectedRequest.id, { title, body });
+      const request = await updateRequest(apiBaseUrl, currentUser, selectedRequest, { title, body });
       await syncSelectedRequest(request);
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unknown error");
@@ -126,9 +126,10 @@ export function RequestWorkflowPanel() {
     try {
       const request = await transitionRequest(
         apiBaseUrl,
-        selectedRequest.id,
+        currentUser,
+        selectedRequest,
         action,
-        action === "approve" || action === "reject" ? { reason: decisionReason } : undefined
+        action === "approve" || action === "reject" ? decisionReason : undefined
       );
       await syncSelectedRequest(request);
     } catch (caughtError) {

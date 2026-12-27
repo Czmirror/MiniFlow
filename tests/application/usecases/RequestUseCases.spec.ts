@@ -20,16 +20,19 @@ import type { Status } from "../../../apps/api/src/domain/request/Status";
 import type { UserRole } from "../../../apps/api/src/domain/user/User";
 import { approverId, InMemoryRequestRepository, requesterId, requestInState } from "../../support/requests";
 
+const initial = { teamId: "team-1", expectedVersion: 0 };
+const owner = { ...initial, actorId: requesterId, actorRole: "Applicant" as const };
+
 const workflows: Array<{
   name: string; from: Status; to: Status; invalidFrom: Status;
   run: (repo: RequestRepository, id: string) => ReturnType<typeof submitRequest>;
 }> = [
-  { name: "submit", from: "Draft", to: "Pending", invalidFrom: "Pending", run: (repo, id) => submitRequest(repo, { id, actorId: requesterId, actorRole: "Applicant" }) },
-  { name: "update", from: "Draft", to: "Draft", invalidFrom: "Pending", run: (repo, id) => updateRequest(repo, { id, title: " after ", body: " after body " }) },
-  { name: "approve", from: "Pending", to: "Approved", invalidFrom: "Draft", run: (repo, id) => approveRequest(repo, { id, actorId: approverId, actorRole: "Approver", reason: "approved reason" }) },
-  { name: "reject", from: "Pending", to: "Rejected", invalidFrom: "Draft", run: (repo, id) => rejectRequest(repo, { id, actorId: approverId, actorRole: "Approver", reason: "rejected reason" }) },
-  { name: "revise", from: "Rejected", to: "Draft", invalidFrom: "Draft", run: (repo, id) => reviseRequest(repo, id) },
-  { name: "delete", from: "Draft", to: "Deleted", invalidFrom: "Pending", run: (repo, id) => deleteRequest(repo, id) }
+  { name: "submit", from: "Draft", to: "Pending", invalidFrom: "Pending", run: (repo, id) => submitRequest(repo, { ...initial, id, actorId: requesterId, actorRole: "Applicant" }) },
+  { name: "update", from: "Draft", to: "Draft", invalidFrom: "Pending", run: (repo, id) => updateRequest(repo, { ...owner, id, title: " after ", body: " after body " }) },
+  { name: "approve", from: "Pending", to: "Approved", invalidFrom: "Draft", run: (repo, id) => approveRequest(repo, { ...initial, id, actorId: approverId, actorRole: "Approver", reason: "approved reason" }) },
+  { name: "reject", from: "Pending", to: "Rejected", invalidFrom: "Draft", run: (repo, id) => rejectRequest(repo, { ...initial, id, actorId: approverId, actorRole: "Approver", reason: "rejected reason" }) },
+  { name: "revise", from: "Rejected", to: "Draft", invalidFrom: "Draft", run: (repo, id) => reviseRequest(repo, { ...owner, id }) },
+  { name: "delete", from: "Draft", to: "Deleted", invalidFrom: "Pending", run: (repo, id) => deleteRequest(repo, { ...owner, id }) }
 ];
 
 describe("現行API申請usecase", () => {
@@ -56,6 +59,7 @@ describe("現行API申請usecase", () => {
         const repo = new InMemoryRequestRepository(before);
         const result = await workflow.run(repo, before.id);
         expect(result?.status).toBe(workflow.to);
+        expect(result?.version).toBe(1);
         expect(repo.writes).toEqual([result]);
         expect(await repo.findById(before.id)).toBe(result);
         expect(before.status).toBe(workflow.from);
@@ -96,10 +100,10 @@ describe("現行API申請usecase", () => {
   it("差し戻しから修正・再提出し、同じ承認者が再決定できる", async () => {
     const rejected = requestInState("Rejected");
     const repo = new InMemoryRequestRepository(rejected);
-    await reviseRequest(repo, rejected.id);
-    await updateRequest(repo, { id: rejected.id, title: "corrected" });
-    await submitRequest(repo, { id: rejected.id, actorId: requesterId, actorRole: "Applicant" });
-    const result = await approveRequest(repo, { id: rejected.id, actorId: approverId, actorRole: "Approver" });
+    await reviseRequest(repo, { ...owner, id: rejected.id });
+    await updateRequest(repo, { ...owner, id: rejected.id, expectedVersion: 1, title: "corrected" });
+    await submitRequest(repo, { ...owner, id: rejected.id, expectedVersion: 2 });
+    const result = await approveRequest(repo, { ...initial, expectedVersion: 3, id: rejected.id, actorId: approverId, actorRole: "Approver" });
     expect(result?.status).toBe("Approved");
     expect(result?.title).toBe("corrected");
     expect(result?.approvals.map(a => a.actionType)).toEqual(["Rejected", "Approved"]);
@@ -109,7 +113,7 @@ describe("現行API申請usecase", () => {
   it("Rejectedも履歴を維持して論理削除する", async () => {
     const rejected = requestInState("Rejected");
     const repo = new InMemoryRequestRepository(rejected);
-    const result = await deleteRequest(repo, rejected.id);
+    const result = await deleteRequest(repo, { ...owner, id: rejected.id });
     expect(result?.status).toBe("Deleted");
     expect(result?.approvals).toEqual(rejected.approvals);
     expect(result?.deletedAt).toBeInstanceOf(Date);
@@ -117,13 +121,13 @@ describe("現行API申請usecase", () => {
 
   it("部分更新で未指定の本文を維持する", async () => {
     const repo = new InMemoryRequestRepository(requestInState());
-    const result = await updateRequest(repo, { id: "request-1", title: "new title" });
+    const result = await updateRequest(repo, { ...owner, id: "request-1", title: "new title" });
     expect(result).toMatchObject({ title: "new title", body: "initial body" });
   });
 
   it("編集項目がなければ400で拒否して保存しない", async () => {
     const repo = new InMemoryRequestRepository(requestInState());
-    await expect(updateRequest(repo, { id: "request-1" })).rejects.toBeInstanceOf(InputValidationError);
+    await expect(updateRequest(repo, { ...owner, id: "request-1" })).rejects.toBeInstanceOf(InputValidationError);
     expect(repo.writes).toHaveLength(0);
   });
 });
@@ -133,20 +137,20 @@ describe("現行usecaseの認可（旧T21/T22のPolicyテストを置換）", ()
     it.each<UserRole>(["Applicant", "Approver", "Admin"])(`${name}: %sでも自己承認・自己差し戻しを拒否し未保存`, async actorRole => {
       const request = requestInState("Pending");
       const repo = new InMemoryRequestRepository(request);
-      await expect(decide(repo, { id: request.id, actorId: requesterId, actorRole })).rejects.toBeInstanceOf(AuthorizationError);
+      await expect(decide(repo, { ...initial, id: request.id, actorId: requesterId, actorRole })).rejects.toBeInstanceOf(AuthorizationError);
       expect(repo.writes).toHaveLength(0);
       expect(await repo.findById(request.id)).toBe(request);
     });
 
     it(`${name}: 他人の申請もApplicantは決定できない`, async () => {
       const repo = new InMemoryRequestRepository(requestInState("Pending"));
-      await expect(decide(repo, { id: "request-1", actorId: "other-applicant", actorRole: "Applicant" })).rejects.toBeInstanceOf(AuthorizationError);
+      await expect(decide(repo, { ...initial, id: "request-1", actorId: "other-applicant", actorRole: "Applicant" })).rejects.toBeInstanceOf(AuthorizationError);
       expect(repo.writes).toHaveLength(0);
     });
 
     it.each<UserRole>(["Approver", "Admin"])(`${name}: %sは他人の申請を決定できる`, async actorRole => {
       const repo = new InMemoryRequestRepository(requestInState("Pending"));
-      const result = await decide(repo, { id: "request-1", actorId: approverId, actorRole });
+      const result = await decide(repo, { ...initial, id: "request-1", actorId: approverId, actorRole });
       expect(result?.status).toBe(name === "approve" ? "Approved" : "Rejected");
       expect(repo.writes).toHaveLength(1);
     });
@@ -154,13 +158,13 @@ describe("現行usecaseの認可（旧T21/T22のPolicyテストを置換）", ()
 
   it("他人のDraft提出を拒否し未保存", async () => {
     const repo = new InMemoryRequestRepository(requestInState());
-    await expect(submitRequest(repo, { id: "request-1", actorId: "other-applicant", actorRole: "Applicant" })).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(submitRequest(repo, { ...initial, id: "request-1", actorId: "other-applicant", actorRole: "Applicant" })).rejects.toBeInstanceOf(AuthorizationError);
     expect(repo.writes).toHaveLength(0);
   });
 
   it("Adminは他人のDraftを提出できる", async () => {
     const repo = new InMemoryRequestRepository(requestInState());
-    expect((await submitRequest(repo, { id: "request-1", actorId: "admin-1", actorRole: "Admin" }))?.status).toBe("Pending");
+    expect((await submitRequest(repo, { ...initial, id: "request-1", actorId: "admin-1", actorRole: "Admin" }))?.status).toBe("Pending");
     expect(repo.writes).toHaveLength(1);
   });
 });
@@ -193,7 +197,7 @@ describe("現行usecaseの読み取りと保存失敗", () => {
     const repo = new InMemoryRequestRepository(request);
     const failure = new Error("storage unavailable");
     vi.spyOn(repo, "update").mockRejectedValue(failure);
-    await expect(submitRequest(repo, { id: request.id, actorId: requesterId, actorRole: "Applicant" })).rejects.toBe(failure);
+    await expect(submitRequest(repo, { ...initial, id: request.id, actorId: requesterId, actorRole: "Applicant" })).rejects.toBe(failure);
     expect(await repo.findById(request.id)).toBe(request);
     expect(request.status).toBe("Draft");
   });

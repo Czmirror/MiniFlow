@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P0-1 申請詳細の設計図 | MiniFlow</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 24px auto; padding: 0 24px; max-width: 1410px; font: 15px/1.6 "Hiragino Sans",sans-serif; color: #111; overflow-wrap: anywhere }
+header, .line { display:flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap }
+h1 { font-size: 24px; margin: 0 }
+h2, p { margin: 0; font-size: inherit }
+main, .pair, .states { display: grid; gap: 14px; margin-top: 14px }
+main { grid-template-columns: 2.8fr 1fr 1.35fr; align-items: start }
+.pair { grid-template-columns: 1fr 1fr }
+section, aside, .box, .states div { border: 1px solid; padding: 14px }
+.box { margin-top: 12px }
+small { display:block; margin-top: 6px; font-size: 13px }
+b { display: inline-block; border: 1px solid; padding: 3px 8px; margin: 4px 0 }
+i { display:inline-block; font: bold 14px/22px sans-serif; border: 1px solid; width: 24px; border-radius: 50%; text-align: center; margin-right: 4px }
+ol { padding: 0; margin: 0; list-style: none }
+li { margin-bottom: 10px; font-size: 14px }
+.states { grid-template-columns: 1fr 1fr 1fr 1.45fr; font-size: 14px }
+@media(max-width: 940px) { main, .states { grid-template-columns: 1fr } aside { max-width: 340px } }
+@media(max-width: 580px) { .pair { grid-template-columns: 1fr } }
+</style>
+<header><h1>MiniFlow / P0-1　申請詳細：更新が重なったとき</h1><span>設計案 01　文言・順番は仮 / 権限・入力の保持範囲は要確認</span></header>
+<main>
+  <section>
+    <div class="line"><h2><i>1</i> 自分の申請 ＞ 申請詳細</h2>下書き</div>
+    <h2>開発チーム向け外部モニターの購入申請</h2>
+    <small>aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa</small>
+    <div class="box"><h2><i>2</i> 別の画面で更新されたため、保存できませんでした</h2>
+    あなたの入力はこの画面に残っています。最新版と見比べてください。</div>
+    <div class="line box"><h2>変更内容の比較</h2>違いのある項目：本文</div>
+    <div class="box"><h2><i>5</i> 件名　同じ内容</h2>開発チーム向け外部モニターの購入申請</div>
+    <h2 style="margin-top:12px">本文　違いあり</h2>
+    <div class="pair">
+      <section><h2><i>3</i> 保存済みの最新版</h2><small>12/15 10:32 更新</small>27インチモニター 3台<br>合計 120,000円<br>開発席の増設に使用します。</section>
+      <section><h2><i>4</i> あなたの入力</h2><small>未保存 / この画面のみ</small>27インチモニター 2台<br>合計 80,000円<br>開発席の増設に使用します。</section>
+    </div>
+    <div class="line box"><span><i>6</i> <b>自分の入力を破棄</b></span><b>最新版をもとに編集</b></div>
+    <small>この操作では保存しません。元の入力を見ながら編集できます。</small>
+    <div class="box"><i>7</i> 申請情報 / 承認履歴　まだ決裁はありません</div>
+  </section>
+  <aside>
+    <h2>狭い画面（仮）</h2>
+    <p><i>1</i> 申請詳細 / 下書き</p>
+    <div class="box"><i>2</i> 保存できませんでした。入力は残っています。</div>
+    <div class="box"><i>5</i> 件名　同じ内容<br>開発チーム向け外部モニターの購入申請</div>
+    <div class="box"><h2>本文　違いあり</h2><i>3</i> 最新版<br>3台 / 120,000円</div>
+    <div class="box"><i>4</i> あなたの入力<br>2台 / 80,000円</div>
+    <div class="box"><i>6</i> 操作<br><b>最新版をもとに編集</b><br><b>自分の入力を破棄</b></div>
+    <div class="box"><i>7</i> 申請情報 / 履歴</div>
+  </aside>
+  <ol>
+    <li><i>1</i> 対象・戻り先・最新状態を示す。未保存なら移動前に確認。AC8</li>
+    <li><i>2</i> 何が失敗し何が残ったかを通知。保存成功後は提出結果だけを案内。AC5,6</li>
+    <li><i>3</i> 権限を再確認した詳細だけを表示。更新時刻は目安。AC3,6</li>
+    <li><i>4</i> 入力はこの画面だけ。自動で保存しない。AC6,8</li>
+    <li><i>5</i> 件名・本文ごとに違いを示す。同じなら一度だけ表示。AC6</li>
+    <li><i>6</i> 編集可の下書きだけ再編集。破棄は確認後、DBの削除ではない。AC6,7</li>
+    <li><i>7</i> 詳細と同時に得た履歴。決裁や削除は再確認後に別操作。AC4,7</li>
+    <li><i>8</i> 取得結果ごとの表示。再試行は読取のみ。AC3,8</li>
+    <li><i>9</i> 破棄の対象と影響を明示。最初の選択とEscはキャンセル。AC6,8</li>
+  </ol>
+</main>
+<div class="states">
+  <div><h2><i>8</i> 読み込み中</h2>最新版を確認しています。<br>自分の入力は残す。更新不可。</div>
+  <div><h2><i>8</i> 取得失敗</h2>最新版を取得できません。<br><b>最新版を再取得</b></div>
+  <div><h2><i>8</i> 対象なし</h2>申請が見つかりません。<br><b>一覧へ戻る</b> 未保存なら確認</div>
+  <div><h2><i>9</i> 自分の入力を破棄しますか？</h2>元に戻せません。保存済みの申請は残ります。<br><b>キャンセル</b> <b>入力を破棄して最新版を表示</b></div>
+</div>
+</html>

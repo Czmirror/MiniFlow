@@ -2,17 +2,18 @@
 import React from "react";
 import type { AuthUserDto, RequestDto, UserRole } from "@miniflow/shared";
 import type { Labels } from "../lib/messages";
+import { canEditDraft, type Reference } from "../lib/requestConflict";
 import type { RequestEditForm } from "../lib/requestEditor";
 
 /** 既存の表示条件を保ち、実行イベントを親へ返す。サーバーの認可は代替しない。 */
-export function RequestDetailActions({ labels, request, currentUser, loading, editForm, decisionReason, onSubmitRequest, onReviseRequest, onDecision, onDecisionReasonChange }: {
-  labels: Labels; request: RequestDto; currentUser: AuthUserDto; loading: boolean; editForm: RequestEditForm; decisionReason: string;
+export function RequestDetailActions({ labels, request, currentUser, loading, editForm, reference, decisionReason, onSubmitRequest, onReviseRequest, onDecision, onDecisionReasonChange }: {
+  labels: Labels; request: RequestDto; currentUser: AuthUserDto; loading: boolean; editForm: RequestEditForm; reference?: Reference | null; decisionReason: string;
   onSubmitRequest: (input?: RequestEditForm) => void; onReviseRequest: () => void;
   onDecision: (action: "approve" | "reject") => void; onDecisionReasonChange: (reason: string) => void;
 }) {
   const isOwnRequest = request.createdBy === currentUser.id;
-  const canSubmit = request.status === "Draft" && (isOwnRequest || currentUser.role === "Admin");
-  const canEdit = request.status === "Draft" && (isOwnRequest || currentUser.role === "Admin");
+  const needsReview = !!reference && editForm.title === request.title && editForm.body === request.body;
+  const canSubmit = canEditDraft(request, currentUser);
   const canRevise = request.status === "Rejected" && (isOwnRequest || currentUser.role === "Admin");
   const canDecide =
     request.status === "Pending" &&
@@ -24,12 +25,12 @@ export function RequestDetailActions({ labels, request, currentUser, loading, ed
         {canSubmit ? (
           <aside className="decision-panel">
             <h4>{labels.submitRequest}</h4>
-            <p>{labels.draftSubmitHelp}</p>
+            <p>{needsReview ? labels.reviewBeforeSubmit : labels.draftSubmitHelp}</p>
             <button
               className="button primary"
               type="button"
-              disabled={loading}
-              onClick={() => void onSubmitRequest(canEdit ? editForm : undefined)}
+              disabled={loading || needsReview}
+              onClick={() => void onSubmitRequest(editForm)}
             >
               {loading ? labels.submittingRequest : labels.submitRequest}
             </button>

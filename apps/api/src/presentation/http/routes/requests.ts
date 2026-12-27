@@ -1,7 +1,9 @@
 /** 申請HTTPの入力schema・認可境界と、usecaseの結果変換を担当する。 */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { RequestRepository } from "../../../application/ports/RequestRepository.js";
-import type { ListRequestsInput } from "@miniflow/shared";
+import { RequestVersionConflictError } from "../../../application/errors/RequestVersionConflictError.js";
+import type { MutationInput } from "../../../application/requests/loadForMutation.js";
+import type { ListRequestsInput, EditRequestInput, DecisionInput } from "@miniflow/shared";
 import { InputValidationError } from "../../../application/errors/InputValidationError.js";
 import { StateConflictError } from "../../../domain/errors/StateConflictError.js";
 import { AuthorizationError } from "../../../application/errors/AuthorizationError.js";
@@ -15,7 +17,7 @@ import { rejectRequest } from "../../../application/requests/RejectRequest.js";
 import { reviseRequest } from "../../../application/requests/ReviseRequest.js";
 import { submitRequest } from "../../../application/requests/SubmitRequest.js";
 import { updateRequest } from "../../../application/requests/UpdateRequest.js";
-import { idParams, createRequestSchema, updateRequestSchema, decisionSchema, requestListSchema, requestSummarySchema } from "../validation/schemas.js";
+import { idParams, createRequestSchema, updateRequestSchema, versionSchema, decisionSchema, requestListSchema, requestSummarySchema } from "../validation/schemas.js";
 import { toRequestDetailDto, toRequestDto } from "../mappers/toRequestDto.js";
 
 /**
@@ -117,206 +119,45 @@ export function registerRequestRoutes(server: FastifyInstance, repository: Reque
     }
   });
 
-  server.patch("/requests/:id", { schema: updateRequestSchema, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-    const body = (request.body ?? {}) as Partial<{
-      title: string;
-      body: string;
-    }>;
+  const preHandler = [server.requireAuth, server.requireCsrf];
+  type MutationRoute = { Params: { id: string }; Body: EditRequestInput & DecisionInput };
 
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
+  // 本文をそのまま渡すと、認証から解決した本人や所属を外部入力で上書きできてしまう。
+  function mutation(
+    execute: (input: MutationInput, body: MutationRoute["Body"]) => ReturnType<typeof submitRequest>
+  ) {
+    return async (request: FastifyRequest<MutationRoute>, reply: FastifyReply) => {
+      const user = request.currentUser;
+      if (!user) return reply.code(401).send(notAuthorizedError());
+      try {
+        const result = await execute({
+          id: request.params.id,
+          actorId: user.id,
+          teamId: user.teamId,
+          actorRole: user.role,
+          expectedVersion: request.body.expectedVersion
+        }, request.body);
+        if (!result) return reply.code(404).send(notFoundError());
+        return reply.send(toRequestDto(result));
+      } catch (error) {
+        return handleRouteError(request, reply, error, "failed to change request");
       }
+    };
+  }
 
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-      ensureRequesterOrAdmin(currentRequest, request.currentUser);
+  server.patch<MutationRoute>("/requests/:id", { schema: updateRequestSchema, preHandler },
+    mutation((input, body) => updateRequest(repository, { ...input, title: body.title, body: body.body })));
 
-      const updatedRequest = await updateRequest(repository, {
-        id: params.id ?? "",
-        title: body.title,
-        body: body.body
-      });
+  const transition = { schema: versionSchema, preHandler };
+  server.post<MutationRoute>("/requests/:id/submit", transition, mutation(input => submitRequest(repository, input)));
+  server.post<MutationRoute>("/requests/:id/revise", transition, mutation(input => reviseRequest(repository, input)));
+  server.post<MutationRoute>("/requests/:id/delete", transition, mutation(input => deleteRequest(repository, input)));
 
-      if (!updatedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(updatedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to update request");
-    }
-  });
-
-  server.post("/requests/:id/submit", { schema: { params: idParams }, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
-      }
-
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      const submittedRequest = await submitRequest(repository, {
-        id: params.id ?? "",
-        actorId: request.currentUser.id,
-        actorRole: request.currentUser.role
-      });
-
-      if (!submittedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(submittedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to submit request");
-    }
-  });
-
-  server.post("/requests/:id/approve", { schema: decisionSchema, preValidation: async (req) => { if (req.body === undefined) req.body = {}; }, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-    const body = (request.body ?? {}) as Partial<{ reason: string }>;
-
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
-      }
-
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      const approvedRequest = await approveRequest(repository, {
-        id: params.id ?? "",
-        actorId: request.currentUser.id,
-        actorRole: request.currentUser.role,
-        reason: body.reason
-      });
-
-      if (!approvedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(approvedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to approve request");
-    }
-  });
-
-  server.post("/requests/:id/reject", { schema: decisionSchema, preValidation: async (req) => { if (req.body === undefined) req.body = {}; }, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-    const body = (request.body ?? {}) as Partial<{ reason: string }>;
-
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
-      }
-
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      const rejectedRequest = await rejectRequest(repository, {
-        id: params.id ?? "",
-        actorId: request.currentUser.id,
-        actorRole: request.currentUser.role,
-        reason: body.reason
-      });
-
-      if (!rejectedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(rejectedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to reject request");
-    }
-  });
-
-  server.post("/requests/:id/revise", { schema: { params: idParams }, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
-      }
-
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-      ensureRequesterOrAdmin(currentRequest, request.currentUser);
-
-      const revisedRequest = await reviseRequest(repository, params.id ?? "");
-
-      if (!revisedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(revisedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to revise request");
-    }
-  });
-
-  server.post("/requests/:id/delete", { schema: { params: idParams }, preHandler: [server.requireAuth, server.requireCsrf] }, async (request, reply) => {
-    const params = request.params as { id?: string };
-
-    try {
-      if (!request.currentUser) {
-        return reply.code(401).send(notAuthorizedError());
-      }
-
-      const currentRequest = await ensureRequestBelongsToCurrentTeam(
-        repository,
-        params.id ?? "",
-        request.currentUser.teamId
-      );
-      if (!currentRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-      ensureRequesterOrAdmin(currentRequest, request.currentUser);
-
-      const deletedRequest = await deleteRequest(repository, params.id ?? "");
-
-      if (!deletedRequest) {
-        return reply.code(404).send(notFoundError());
-      }
-
-      return reply.send(toRequestDto(deletedRequest));
-    } catch (error) {
-      return handleRouteError(request, reply, error, "failed to delete request");
-    }
-  });
+  const decision = { schema: decisionSchema, preHandler };
+  server.post<MutationRoute>("/requests/:id/approve", decision,
+    mutation((input, body) => approveRequest(repository, { ...input, reason: body.reason })));
+  server.post<MutationRoute>("/requests/:id/reject", decision,
+    mutation((input, body) => rejectRequest(repository, { ...input, reason: body.reason })));
 }
 
 async function ensureRequestBelongsToCurrentTeam(
@@ -336,19 +177,6 @@ async function ensureRequestBelongsToCurrentTeam(
   return foundRequest;
 }
 
-function ensureRequesterOrAdmin(
-  foundRequest: Awaited<ReturnType<typeof getRequestById>>,
-  currentUser: NonNullable<FastifyRequest["currentUser"]>
-) {
-  if (!foundRequest) {
-    return;
-  }
-
-  if (foundRequest.createdBy !== currentUser.id && currentUser.role !== "Admin") {
-    throw new AuthorizationError("request edits are only allowed by requester or admin");
-  }
-}
-
 function handleRouteError(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -363,6 +191,12 @@ function handleRouteError(
         message: error.message,
         status: statusCode
       }
+    });
+  }
+
+  if (error instanceof RequestVersionConflictError) {
+    return reply.code(409).send({
+      error: { code: "VERSION_CONFLICT", message: error.message, status: 409 }
     });
   }
 
