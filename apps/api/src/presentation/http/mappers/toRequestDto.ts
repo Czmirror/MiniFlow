@@ -1,4 +1,4 @@
-import type { ApprovalDto, RequestDetailDto, RequestDto } from "@miniflow/shared";
+import type { ApprovalDto, RequestPermissions, RequestDetailDto, RequestDto } from "@miniflow/shared";
 import type { Approval } from "../../../domain/request/Approval.js";
 import type { Request } from "../../../domain/request/Request.js";
 
@@ -35,8 +35,9 @@ export function toApprovalDto(approval: Approval): ApprovalDto {
  * Detail responses intentionally separate current request state from audit history.
  * If detail screens later include more related data, extend this mapper instead of routes.
  */
-export function toRequestDetailDto(request: Request): RequestDetailDto {
+export function toRequestDetailDto(request: Request, permissions: RequestPermissions): RequestDetailDto {
   return {
+    permissions,
     request: toRequestDto(request),
     approvals: request.approvals.map(toApprovalDto)
   };

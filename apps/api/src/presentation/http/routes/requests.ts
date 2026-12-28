@@ -10,6 +10,7 @@ import { AuthorizationError } from "../../../application/errors/AuthorizationErr
 import { createRequest } from "../../../application/requests/CreateRequest.js";
 import { approveRequest } from "../../../application/requests/ApproveRequest.js";
 import { deleteRequest } from "../../../application/requests/DeleteRequest.js";
+import { getRequestPermissions } from "../../../application/requests/GetRequestPermissions.js";
 import { getRequestById } from "../../../application/requests/GetRequestById.js";
 import { getRequestSummary } from "../../../application/requests/GetRequestSummary.js";
 import { listRequests } from "../../../application/requests/ListRequests.js";
@@ -58,7 +59,7 @@ export function registerRequestRoutes(server: FastifyInstance, repository: Reque
         return reply.code(401).send(notAuthorizedError());
       }
 
-      const foundRequest = await ensureRequestBelongsToCurrentTeam(
+      const foundRequest = await getRequestById(
         repository,
         params.id ?? "",
         request.currentUser.teamId
@@ -68,7 +69,7 @@ export function registerRequestRoutes(server: FastifyInstance, repository: Reque
         return reply.code(404).send(notFoundError());
       }
 
-      return reply.send(toRequestDetailDto(foundRequest));
+      return reply.send(toRequestDetailDto(foundRequest, getRequestPermissions(foundRequest, request.currentUser)));
     } catch (error) {
       return handleRouteError(request, reply, error, "failed to fetch request");
     }
@@ -158,23 +159,6 @@ export function registerRequestRoutes(server: FastifyInstance, repository: Reque
     mutation((input, body) => approveRequest(repository, { ...input, reason: body.reason })));
   server.post<MutationRoute>("/requests/:id/reject", decision,
     mutation((input, body) => rejectRequest(repository, { ...input, reason: body.reason })));
-}
-
-async function ensureRequestBelongsToCurrentTeam(
-  repository: RequestRepository,
-  id: string,
-  currentTeamId: string
-) {
-  const foundRequest = await getRequestById(repository, id);
-  if (!foundRequest) {
-    return null;
-  }
-
-  if (foundRequest.teamId !== currentTeamId) {
-    throw new AuthorizationError("request belongs to another team");
-  }
-
-  return foundRequest;
 }
 
 function handleRouteError(

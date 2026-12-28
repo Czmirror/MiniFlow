@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import type {
   ListRequestsResponse,
   RequestSummary,
-  ApprovalDto,
+  RequestDetailDto,
   AuthUserDto,
   CreateRequestInput,
   RequestDto,
@@ -25,17 +25,16 @@ import {
   updateUser
 } from "../lib/authApi";
 import { ApiError, clearCsrfToken } from "../lib/apiTransport";
-import { createRequest, getRequest, transitionRequest, updateRequest, verifyRequestActor } from "../lib/requestApi";
+import { createRequest, getViewerDetail, transitionRequest, updateRequest } from "../lib/requestApi";
 import { runRequestCreation } from "../lib/requestCreation";
 
-import { canEditDraft, isVersionConflict, keepInput, type Comparison, type Reference } from "../lib/requestConflict";
+import { isVersionConflict, keepInput, type Comparison, type Reference } from "../lib/requestConflict";
 import { RequestConflictPanel } from "./RequestConflictPanel";
 import { RequestDetailView } from "./RequestDetailView";
 export { RequestDetailView } from "./RequestDetailView";
 import { StatusBadge } from "./StatusBadge";
 import { formatDate, shortId } from "../lib/displayFormat";
 import { RequestLeaveDialog } from "./RequestLeaveDialog";
-import { canDeleteRequest } from "../lib/canDeleteRequest";
 import { dashboardMetrics, resolveDashboardShortcut } from "../lib/dashboardShortcut";
 import type { DashboardShortcut } from "../lib/dashboardShortcut";
 import { requestStatusOptions } from "../lib/requestStatusFilter";
@@ -87,11 +86,12 @@ export function MiniFlowApp() {
   const [password, setPassword] = useState("password1234");
   const [teamId, setTeamId] = useState(defaultTeamId);
   const [users, setUsers] = useState<UserManagementDto[]>([]);
-  const [selectedRequest, setSelectedRequest] = useState<RequestDto | null>(null);
+  // 別の申請や古い版の操作可否を、再取得した本文に流用しない。
+  const [selection, setSelection] = useState<RequestDetailDto | null>(null);
+  const selectedRequest = selection?.request ?? null;
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailFailed, setDetailFailed] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [approvals, setApprovals] = useState<ApprovalDto[]>([]);
   const [detailReturnView, setDetailReturnView] = useState<"requests" | "mine" | "pending">("requests");
   const [view, setView] = useState<View>("dashboard");
   const [createForm, setCreateForm] = useState<CreateRequestInput>(initialCreateForm);
@@ -128,7 +128,7 @@ export function MiniFlowApp() {
   const collection = useRequestCollection(apiBaseUrl, currentUser, view, handleApiError);
   const retained = !!(comparison?.input || reference);
   const editableRequest = view === "detail" && selectedRequest && currentUser
-    && (canEditDraft(selectedRequest, currentUser) || retained) ? selectedRequest : null;
+    && (selection?.permissions.canEdit || retained) ? selectedRequest : null;
   const editorScope = JSON.stringify([sessionEpoch.current, currentUser?.id, currentUser?.teamId, currentUser?.role]);
   const requestScreenBusy = (view === "detail" || view === "create") && (loading || comparison?.phase === "checking");
   const editor = useRequestEditor(editorScope, editableRequest, requestScreenBusy, async intent => {
@@ -162,11 +162,10 @@ export function MiniFlowApp() {
     editor.reset();
     clearComparison();
     setUsers([]);
-    setSelectedRequest(null);
+    setSelection(null);
     setDetailLoading(false);
     setDetailFailed(false);
     setDetailId(null);
-    setApprovals([]);
     setView("dashboard");
     setTeamId(defaultTeamId);
     setCreateForm(initialCreateForm);
@@ -289,8 +288,7 @@ export function MiniFlowApp() {
           setTeamId(created.teamId);
           setDetailReturnView("requests");
           setDetailId(created.id);
-          setSelectedRequest(null);
-          setApprovals([]);
+          setSelection(null);
           setDecisionReason("");
           editor.reset();
           clearComparison();
@@ -330,12 +328,12 @@ export function MiniFlowApp() {
   }
 
   async function openDetail(id: string) {
+    if (!currentUser) return false;
     const epoch = ++detailEpoch.current;
-    const detail = await currentRequestDetail(() => getRequest(apiBaseUrl, id), () => epoch === detailEpoch.current);
+    const detail = await currentRequestDetail(() => getViewerDetail(apiBaseUrl, id, currentUser), () => epoch === detailEpoch.current);
     if (!detail) return false;
     setDetailId(id);
-    setSelectedRequest(detail.request);
-    setApprovals(detail.approvals);
+    setSelection(detail);
     setDecisionReason("");
     setView("detail");
     return true;
@@ -345,8 +343,7 @@ export function MiniFlowApp() {
     if (view !== "detail") setDetailReturnView(view === "mine" || view === "pending" ? view : "requests");
     const epoch = detailEpoch.current + 1;
     setDetailId(id);
-    setSelectedRequest(null);
-    setApprovals([]);
+    setSelection(null);
     setView("detail");
     setDetailLoading(true);
     setDetailFailed(false);
@@ -371,15 +368,8 @@ export function MiniFlowApp() {
     setComparison({ phase: "checking", issue, input });
     try {
       if (!currentUser) return;
-      await verifyRequestActor(apiBaseUrl, currentUser);
-      if (!current()) return;
-      const latest = await currentRequestDetail(() => getRequest(apiBaseUrl, request.id), current);
+      const latest = await currentRequestDetail(() => getViewerDetail(apiBaseUrl, request.id, currentUser), current);
       if (!latest) return;
-      if (latest.request.teamId !== currentUser.teamId) {
-        clearSession();
-        setError(labels.contextChanged);
-        return;
-      }
       setComparison({ phase: "ready", latest, input, issue });
     } catch (error) {
       if (!current()) return;
@@ -395,11 +385,9 @@ export function MiniFlowApp() {
 
   function acceptLatest(keepReference: boolean) {
     if (comparison?.phase !== "ready") return;
-    const { request, approvals } = comparison.latest;
     detailEpoch.current++;
     editor.reset();
-    setSelectedRequest(request);
-    setApprovals(approvals);
+    setSelection(comparison.latest);
     setDecisionReason("");
     setReference(keepReference ? comparison.input : null);
     setComparison(null);
@@ -418,7 +406,7 @@ export function MiniFlowApp() {
       const input = keepInput(request, editor.form, decisionReason, reference);
       return checkLatest(request, unknown ? "unknown" : "conflict", input);
     }
-    if (error instanceof ApiError && error.status === 403) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
       // CSRFの拒否だけでは権限喪失と断定できない。再認可した詳細と照らしてから判断する。
       return checkLatest(request, "denied", keepInput(request, editor.form, decisionReason, reference));
     }
@@ -426,7 +414,7 @@ export function MiniFlowApp() {
   }
 
   async function handleDeleteRequest() {
-    if (!currentUser || !selectedRequest || !canDeleteRequest(selectedRequest, currentUser) || loading || requestInFlight.current?.session === sessionEpoch.current) return;
+    if (!currentUser || !selectedRequest || !selection?.permissions.canDelete || loading || requestInFlight.current?.session === sessionEpoch.current) return;
     const operation = { session: sessionEpoch.current };
     requestInFlight.current = operation;
     const epoch = detailEpoch.current;
@@ -440,8 +428,7 @@ export function MiniFlowApp() {
       if (!isCurrent()) return;
       // 同時に進んでいた古い詳細GETも無効にし、削除後の詳細を復帰させない。
       detailEpoch.current++;
-      setSelectedRequest(null);
-      setApprovals([]);
+      setSelection(null);
       setDecisionReason("");
       editor.reset();
       clearComparison();
@@ -473,7 +460,8 @@ export function MiniFlowApp() {
       if (saveFirst) {
         saved = await updateRequest(apiBaseUrl, currentUser, selectedRequest, saveFirst);
         if (!isCurrent()) return;
-        setSelectedRequest(saved);
+        // 提出だけ失敗した場合の読取再試行にも、保存後の版を使う。
+        if (selection) setSelection({ ...selection, request: saved });
         editor.reset();
         clearComparison();
       }
@@ -482,8 +470,7 @@ export function MiniFlowApp() {
       // 書込成功後の読取失敗は更新失敗ではない。古い操作ボタンも復帰させない。
       // 決裁後の新しい状態に、直前の履歴や差し戻し理由を組み合わせない。
       setDetailLoading(true);
-      setSelectedRequest(null);
-      setApprovals([]);
+      setSelection(null);
       setDecisionReason("");
       editor.reset();
       clearComparison();
@@ -618,11 +605,10 @@ export function MiniFlowApp() {
           collection.reset();
           editor.reset();
           clearComparison();
-          setSelectedRequest(null);
+          setSelection(null);
           setDetailLoading(false);
           setDetailFailed(false);
           setDetailId(null);
-          setApprovals([]);
           setDecisionReason("");
           setCreateForm({ ...initialCreateForm, teamId: updated.teamId });
           setPasswordForm(initialPasswordForm);
@@ -798,7 +784,8 @@ export function MiniFlowApp() {
           <RequestDetailView
             reference={reference}
             labels={labels}
-            approvals={approvals}
+            approvals={selection?.approvals ?? []}
+            permissions={selection?.permissions}
             currentUser={currentUser}
             decisionReason={decisionReason}
             loading={loading}

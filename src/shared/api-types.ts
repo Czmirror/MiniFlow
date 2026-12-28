@@ -324,7 +324,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        RequestPermissions: {
+            canEdit: boolean;
+            canSubmit: boolean;
+            canApprove: boolean;
+            canReject: boolean;
+            canRevise: boolean;
+            canDelete: boolean;
+        };
         RequestDetail: {
+            permissions: components["schemas"]["RequestPermissions"];
             request: components["schemas"]["Request"];
             approvals: components["schemas"]["Approval"][];
         };

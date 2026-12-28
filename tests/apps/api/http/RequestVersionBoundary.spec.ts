@@ -31,7 +31,7 @@ it("先に完了した保存を守り、1回の操作内で申請を読み直さ
   const stale = await save(second.version, "2台");
   expect(stale.statusCode).toBe(409);
   expect(stale.json()).toEqual({ error: { code: "VERSION_CONFLICT", message: "request has changed", status: 409 } });
-  expect((await detail()).json()).toEqual({ request: saved.json(), approvals: [] });
+  expect((await detail()).json()).toEqual({ request: saved.json(), approvals: [], permissions: { canEdit: true, canSubmit: true, canDelete: true, canRevise: false, canApprove: false, canReject: false } });
   expect((await server.inject({ url: base, headers })).json().items[0]).toEqual(saved.json());
   expect(requests.writes).toHaveLength(1);
 });

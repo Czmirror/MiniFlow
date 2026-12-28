@@ -47,6 +47,16 @@ export async function listRequests(apiBaseUrl: string, includeDeleted = true, op
   return parseResponse<ListRequestsResponse>(response);
 }
 
+/** 別タブで切り替わった人の権限を、以前の画面で表示しない。 */
+export async function getViewerDetail(apiBaseUrl: string, id: string, actor: RequestActor) {
+  const detail = await getRequest(apiBaseUrl, id);
+  await verifyRequestActor(apiBaseUrl, actor);
+  if (detail.request.teamId !== actor.teamId) {
+    throw new ApiError("authentication changed; log in again", 401, "CONTEXT_CHANGED");
+  }
+  return detail;
+}
+
 export async function getRequest(apiBaseUrl: string, id: string): Promise<RequestDetailDto> {
   const response = await fetch(`${apiBaseUrl}/requests/${id}`, {
     cache: "no-store",
@@ -56,7 +66,9 @@ export async function getRequest(apiBaseUrl: string, id: string): Promise<Reques
   const detail = await parseResponse<RequestDetailDto>(response);
   const request = checkedRequest(detail.request, id);
   // 履歴の欠落を「履歴なし」と扱うと、再確認すべき決裁を隠してしまう。
-  if (!Array.isArray(detail.approvals) || detail.approvals.some(entry =>
+  const keys = ["canEdit", "canSubmit", "canApprove", "canReject", "canRevise", "canDelete"] as const;
+  if (keys.some(key => typeof detail.permissions?.[key] !== "boolean")
+    || !Array.isArray(detail.approvals) || detail.approvals.some(entry =>
     !entry || entry.requestId !== id || typeof entry.id !== "string" || typeof entry.actedBy !== "string"
     || typeof entry.createdAt !== "string" || (entry.reason !== null && typeof entry.reason !== "string")
     || (entry.actionType !== "Approved" && entry.actionType !== "Rejected"))

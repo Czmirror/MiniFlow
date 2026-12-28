@@ -38,7 +38,7 @@ CORSの読取制限を認証やCSRF防御の代わりに扱わない。
 | POST /requests | 保護・変更、title/body | 201、Request（Draft） |
 | GET /requests/summary | 保護、認証userのteamと本人で全件集計 | 200、{total,mine,pending,approved,rejected,drafts} |
 | GET /requests | 保護、認証userのteamで絞る | 200、{items,page,limit,total} |
-| GET /requests/:id | 保護、同じteam | 200、{request,approvals} |
+| GET /requests/:id | 保護、同じteam | 200、{request,approvals,permissions} |
 | PATCH /requests/:id | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Draftのみ | 200、Request |
 | POST /requests/:id/submit | 保護・変更、expectedVersion、同teamの作成者またはAdmin、Draftのみ | 200、Pending |
 | POST /requests/:id/approve | 保護・変更、expectedVersion、同teamのApprover/Admin、自分の申請は不可、Pendingのみ | 200、Approved |
@@ -78,7 +78,7 @@ CORSの読取制限を認証やCSRF防御の代わりに扱わない。
 - Request: id/version/teamId/createdBy/title/body/status/createdAt/updatedAt/deletedAt。詳細だけapprovalsを別配列で返す。
 - Approval: id/requestId/actedBy/actionType/reason/createdAt。
 
-エラーは `{error:{code,message,status}}`。400は入力違反、401は認証拒否、403は権限・Host/Origin・CSRF拒否、404は不在、409は状態違反・保存競合・重複email、500は内部障害。
+エラーは `{error:{code,message,status}}`。400は入力違反、401は認証拒否、403は権限・Host/Origin・CSRF拒否、404は不在または別チームの申請、409は状態違反・保存競合・重複email、500は内部障害。
 入力の生値・秘密・ORM例外を応答へ出さない。認証保存先の障害は401に偽装せず500とする。
 
 ## 状態と保存
@@ -88,6 +88,8 @@ Approved/Deletedは終端。deleteはstatusとdeletedAtを同時に変更し、a
 作成時のversionは0。更新成功ごとに1増える。編集と5つの状態変更では、直前に確認した申請のversionをJSON本文のexpectedVersionとして必ず送る。新規作成は不要。
 非負整数（0〜2147483647）以外・省略は400 INVALID_INPUT。文字列を数値に変換しない。最大値の行は加算せず500で停止する。
 例：版3の編集は `{"title":"購入申請","expectedVersion":3}`、成功応答が版4なら続く提出は `{"expectedVersion":4}`。
+詳細の permissions は [申請権限表](specs/request-permissions.md) に基づく閲覧時の表示用情報。更新時は再認可する。
+
 認可後に画面の版が一致しなければ409 VERSION_CONFLICT。DB保存直前に競合しても同じ応答とし、拒否した操作で申請も決裁履歴も変えない。
 版が正しく状態だけが不正な場合は409 STATE_CONFLICT。最新版の確認は認可を伴うGETのみ。自動で再送しない。
 旧クライアントは更新できない。編集中の作業を終えてからWebとAPIを同時に切り替える。[比較と再編集の仕様](specs/request-version-conflict.md)を参照。

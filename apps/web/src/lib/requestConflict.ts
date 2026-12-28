@@ -1,5 +1,5 @@
 /** 競合時の比較材料を編集元から分離する。ブラウザの永続領域には保存しない。 */
-import type { RequestDetailDto, RequestDto, AuthUserDto } from "@miniflow/shared";
+import type { RequestDetailDto, RequestDto } from "@miniflow/shared";
 import { ApiError } from "./apiTransport";
 import type { RequestEditForm } from "./requestEditor";
 
@@ -20,10 +20,4 @@ export function keepInput(request: RequestDto, form: RequestEditForm, reason: st
   if (request.status === "Pending" && reason) return { reason };
   if (request.status !== "Draft" || (request.title === form.title && request.body === form.body)) return previous;
   return { draft: form, original: previous?.original ?? previous?.draft };
-}
-
-/** 表示用の編集条件。APIは毎回認可をやり直す。 */
-export function canEditDraft(request: RequestDto, user: AuthUserDto) {
-  return request.status === "Draft" && request.teamId === user.teamId &&
-    (request.createdBy === user.id || user.role === "Admin");
 }
