@@ -28,11 +28,11 @@ export async function loadForMutation(repository: RequestRepository, input: Muta
   if (typeof input.actorId !== "string" || !input.actorId.trim() || typeof teamId !== "string" || !teamId.trim()) {
     throw new InputValidationError("actor and team are required");
   }
-  const request = await getRequestById(repository, input.id);
+  const request = await getRequestById(repository, input.id, teamId);
   if (!request) return null;
 
   const permitted = mode === "manage" ? canManageRequest : canApproveRequest;
-  if (request.teamId !== teamId || !permitted({ actorId: input.actorId.trim(), actorRole, createdBy: request.createdBy })) {
+  if (!permitted({ actorId: input.actorId.trim(), actorRole, createdBy: request.createdBy })) {
     throw new AuthorizationError("request operation not allowed");
   }
   if (request.version !== expectedVersion) throw new RequestVersionConflictError();

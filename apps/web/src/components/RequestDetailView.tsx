@@ -1,13 +1,12 @@
 /** 選択申請の読み順を組み立てる。編集値・取得状態・操作の寿命は呼び出し元が持つ。 */
 import React from "react";
-import type { ApprovalDto, AuthUserDto, RequestDto } from "@miniflow/shared";
+import type { ApprovalDto, AuthUserDto, RequestDto, RequestPermissions } from "@miniflow/shared";
 import type { Labels } from "../lib/messages";
 import type { RequestEditForm } from "../lib/requestEditor";
 import { requestDetailPresentation } from "../lib/requestDetailPresentation";
 import { formatDate } from "../lib/displayFormat";
-import { canEditDraft, type Reference } from "../lib/requestConflict";
+import { type Reference } from "../lib/requestConflict";
 import { InputReference } from "./RequestConflictPanel";
-import { canDeleteRequest } from "../lib/canDeleteRequest";
 import { RequestDeleteAction } from "./RequestDeleteAction";
 import { StatusBadge } from "./StatusBadge";
 import { RequestDetailActions } from "./RequestDetailActions";
@@ -15,6 +14,7 @@ import { RequestApprovalHistory } from "./RequestApprovalHistory";
 
 /** 現在の申請だけを描画する。取得中・失敗・未選択を成功表示から分ける。 */
 export function RequestDetailView(props: {
+  permissions?: RequestPermissions;
   reference?: Reference | null;
   labels: Labels; approvals: ApprovalDto[]; currentUser: AuthUserDto; decisionReason: string; loading: boolean;
   request: RequestDto | null; detailLoading?: boolean; detailFailed?: boolean; onRetry?: () => void;
@@ -23,7 +23,7 @@ export function RequestDetailView(props: {
   onSubmitRequest: (input?: RequestEditForm) => void; onUpdateRequest: (input: RequestEditForm) => void;
   editForm: RequestEditForm; onEditChange: (form: RequestEditForm) => void;
 }) {
-  const { labels, request, approvals, currentUser, loading, editForm, onEditChange, onUpdateRequest, onBack, onDelete } = props;
+  const { labels, request, approvals, permissions, loading, editForm, onEditChange, onUpdateRequest, onBack, onDelete } = props;
   if (props.detailLoading || props.detailFailed || !request) {
     return <section className="detail-state stack" aria-busy={props.detailLoading || undefined}>
       <p role={props.detailFailed ? "alert" : "status"}>{props.detailLoading ? labels.detailLoading : props.detailFailed ? labels.detailLoadFailed : labels.noSelectedRequest}</p>
@@ -34,10 +34,10 @@ export function RequestDetailView(props: {
     </section>;
   }
   const { history, rejection } = requestDetailPresentation(request.status, approvals);
-  const canEdit = canEditDraft(request, currentUser);
+  const canEdit = permissions?.canEdit;
   return <div className="screen-grid request-detail">
     <section className="detail-header">
-      <div><p className="eyebrow">{labels.requestDetail}</p><h2>{request.title}</h2><p className="detail-help">{labels.detailHelp}</p><span className="detail-id">{request.id}</span></div>
+      <div><p className="eyebrow">{labels.requestDetail}</p><h2>{request.title}</h2><span className="detail-id">{request.id}</span></div>
       <StatusBadge labels={labels} status={request.status} />
     </section>
     {rejection ? <section className="rejection-summary" aria-label={labels.rejectionReason}>
@@ -93,7 +93,7 @@ export function RequestDetailView(props: {
     <RequestApprovalHistory labels={labels} history={history} />
     <footer className="detail-footer">
       <button className="button quiet" type="button" disabled={loading} onClick={onBack}>{labels.back}</button>
-      {canDeleteRequest(request, currentUser) ? <RequestDeleteAction title={request.title} labels={labels} disabled={loading} onConfirm={onDelete} /> : null}
+      {permissions?.canDelete ? <RequestDeleteAction title={request.title} labels={labels} disabled={loading} onConfirm={onDelete} /> : null}
     </footer>
   </div>;
 }

@@ -14,7 +14,8 @@ const first = decision("first", "2026-10-28T00:00:00Z");
 const last = decision("last", "2026-10-30T00:00:00Z");
 const request: RequestDto = { version: 0, id: "fixture", teamId: "team-1", createdBy: "owner", title: "長い件名 <fixture>", body: "本文 <script>fixture</script>\n2行目", status: "Rejected", createdAt: first.createdAt, updatedAt: last.createdAt, deletedAt: null };
 const user: AuthUserDto = { id: "owner", teamId: "team-1", email: "fixture@example.test", displayName: null, language: "ja", role: "Applicant", isActive: true };
-const props = { labels: messages.ja, approvals: [last, first], currentUser: user, decisionReason: "", loading: false, request, editForm: { title: request.title, body: request.body }, onEditChange: () => {}, onBack: () => {}, onDelete: () => {}, onDecision: () => {}, onDecisionReasonChange: () => {}, onReviseRequest: () => {}, onSubmitRequest: () => {}, onUpdateRequest: () => {} };
+const denied = { canEdit: false, canSubmit: false, canApprove: false, canReject: false, canRevise: false, canDelete: false };
+const props = { permissions: { ...denied, canRevise: true }, labels: messages.ja, approvals: [last, first], currentUser: user, decisionReason: "", loading: false, request, editForm: { title: request.title, body: request.body }, onEditChange: () => {}, onBack: () => {}, onDelete: () => {}, onDecision: () => {}, onDecisionReasonChange: () => {}, onReviseRequest: () => {}, onSubmitRequest: () => {}, onUpdateRequest: () => {} };
 const detailPath = "../../../apps/web/src/components/RequestDetailView";
 async function render(overrides: Partial<Omit<typeof props, "labels">> & { labels?: Labels; detailLoading?: boolean; detailFailed?: boolean; onRetry?: () => void } = {}) {
   const { RequestDetailView } = await import(detailPath);
@@ -76,19 +77,20 @@ describe("詳細の本番部品", () => {
     ["Pending", "Approver", false, "差し戻し", true], ["Pending", "Approver", true, "差し戻し", false],
     ["Pending", "Applicant", false, "差し戻し", false], ["Draft", "Admin", false, "申請する", true]
   ] as const)("既存の操作条件 %s/%s/owner=%s", async (status, role, own, text, allowed) => {
-    const html = await render({ request: { ...request, status }, currentUser: { ...user, role, id: own ? "owner" : "other" }, approvals: [] });
+    const permissions = { ...denied, canSubmit: allowed && status === "Draft", canRevise: allowed && status === "Rejected", canReject: allowed && status === "Pending" };
+    const html = await render({ permissions, request: { ...request, status }, currentUser: { ...user, role, id: own ? "owner" : "other" }, approvals: [] });
     expect(new RegExp(`<button[^>]*>${text}</button>`).test(html)).toBe(allowed);
   });
   it.each((["ja", "en"] as const).flatMap(locale =>
     (["Applicant", "Approver", "Admin"] as const).flatMap(role =>
       [true, false].map(own => ({ locale, role, own })))
   ))("承認済みは完了を案内し操作を表示しない $locale/$role/owner=$own", async ({ locale, role, own }) => {
-    const html = await render({ labels: messages[locale], request: { ...request, status: "Approved" },
+    const html = await render({ permissions: denied, labels: messages[locale], request: { ...request, status: "Approved" },
       currentUser: { ...user, role, id: own ? "owner" : "other" } });
     const actions = html.match(/<section class="detail-actions"[\s\S]*?<\/section>/)?.[0];
     expect(actions).toBeDefined();
     expect(actions).toContain(messages[locale].approvedRequestHelp);
-    expect(actions).not.toContain(messages[locale].approvalAvailableAfterSubmit);
+    expect(actions).not.toContain(messages[locale].readOnlyHelp);
     expect(actions).not.toContain("<button");
     expect(actions).not.toContain("<textarea");
   });
@@ -99,8 +101,18 @@ describe("詳細の本番部品", () => {
     expect(html).toContain(">戻る</button>");
     expect(html).not.toContain("長い件名");
   });
+  it.each(["ja", "en"] as const)("権限のない管理者にも更新操作を出さない %s", async locale => {
+    const labels = messages[locale];
+    const currentUser = { ...user, role: "Admin" as const };
+    const draft = await render({ permissions: denied, labels, currentUser, request: { ...request, status: "Draft" } });
+    expect(draft).not.toContain("<textarea");
+    expect(draft).toContain(labels.readOnly);
+    const pending = await render({ permissions: denied, labels, currentUser, request: { ...request, status: "Pending" } });
+    expect(pending).toContain(labels.ownRequestApprovalHidden);
+    expect(pending).not.toContain("<textarea");
+  });
   it("送信中は編集・承認入力を無効にする", async () => {
-    const html = await render({ request: { ...request, status: "Pending" }, currentUser: { ...user, id: "other", role: "Approver" }, loading: true });
+    const html = await render({ permissions: { ...denied, canApprove: true, canReject: true }, request: { ...request, status: "Pending" }, currentUser: { ...user, id: "other", role: "Approver" }, loading: true });
     expect(html).toMatch(/<textarea[^>]*disabled/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>承認<\/button>/);
   });

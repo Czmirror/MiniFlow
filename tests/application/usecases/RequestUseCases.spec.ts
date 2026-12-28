@@ -173,9 +173,10 @@ describe("現行usecaseの読み取りと保存失敗", () => {
   it("詳細は保存先の結果と不在を返す", async () => {
     const request = requestInState();
     const repo = new InMemoryRequestRepository(request);
-    expect(await getRequestById(repo, ` ${request.id} `)).toBe(request);
-    expect(await getRequestById(repo, "missing")).toBeNull();
-    await expect(getRequestById(repo, " ")).rejects.toBeInstanceOf(InputValidationError);
+    expect(await getRequestById(repo, ` ${request.id} `, request.teamId)).toBe(request);
+    expect(await getRequestById(repo, request.id, "team-2")).toBeNull();
+    expect(await getRequestById(repo, "missing", request.teamId)).toBeNull();
+    await expect(getRequestById(repo, " ", request.teamId)).rejects.toBeInstanceOf(InputValidationError);
   });
 
   it("一覧の既定値とteamを正規化して保存先へ渡す", async () => {

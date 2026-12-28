@@ -1,0 +1,77 @@
+/* 申請詳細の読取順を保ったまま、操作可能な領域と案内を区別する。 */
+.request-detail .detail-header h2 {
+  margin: var(--space-2) 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.request-detail .detail-id {
+  font-family: ui-monospace, monospace;
+  letter-spacing: .02em;
+}
+.request-detail .detail-main {
+  grid-template-columns: minmax(0, 1fr);
+  box-shadow: var(--shadow-panel);
+}
+.request-detail .meta-grid {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-4);
+}
+.request-detail .meta {
+  background: transparent;
+  padding: 0;
+}
+.request-detail .field-read p,
+.request-detail .rejection-summary p { overflow-wrap: anywhere; }
+.request-detail .detail-actions {
+  --signal: var(--accent);
+  --wash: var(--accent-soft);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.detail-actions > h3 {
+  padding: var(--space-4) var(--space-6);
+  font-size: var(--text-sm);
+  letter-spacing: .06em;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--line);
+}
+.detail-actions .decision-panel {
+  border: none;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.detail-actions .decision-panel p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.8;
+}
+.detail-actions .decision-actions { grid-template-columns: minmax(0, 1fr); }
+.detail-actions .button { justify-self: stretch; }
+.detail-actions .button.reject {
+  background: var(--surface);
+  border: 1px solid currentColor;
+  color: var(--danger);
+}
+.detail-actions .button.reject:hover:not(:disabled) { background: var(--danger-soft); }
+.request-detail .detail-header .status { width: fit-content; }
+.detail-actions .guidance[data-tone="waiting"] { --signal: var(--warning); --wash: var(--warning-soft); }
+.detail-actions .guidance[data-tone="readonly"] { --signal: var(--ink-muted); --wash: var(--surface-muted); }
+.detail-actions .guidance {
+  background: linear-gradient(145deg, var(--wash), var(--surface) 75%);
+  gap: var(--space-2);
+}
+.guidance svg { color: var(--signal); margin-bottom: var(--space-2); }
+.request-detail .history-item time { font-variant-numeric: tabular-nums; }
+.request-detail .detail-footer { border-top: 1px solid var(--line); padding-top: var(--space-4); }
+@media (max-width: 680px) {
+  .detail-actions > h3 { padding-inline: var(--space-4); }
+  .request-detail .meta-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -41,7 +41,18 @@ export type ApprovalDto = {
   createdAt: string;
 };
 
+/** 詳細取得時の表示用。更新を許可する証明には使わない。 */
+export type RequestPermissions = {
+  canEdit: boolean;
+  canSubmit: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  canRevise: boolean;
+  canDelete: boolean;
+};
+
 export type RequestDetailDto = {
+  permissions: RequestPermissions;
   request: RequestDto;
   approvals: ApprovalDto[];
 };

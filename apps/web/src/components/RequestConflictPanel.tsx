@@ -2,7 +2,7 @@
 import React, { useEffect, useRef } from "react";
 import type { AuthUserDto } from "@miniflow/shared";
 import type { Labels } from "../lib/messages";
-import { canEditDraft, type Comparison, type Reference } from "../lib/requestConflict";
+import { type Comparison, type Reference } from "../lib/requestConflict";
 import { formatDate } from "../lib/displayFormat";
 import { requestDetailPresentation } from "../lib/requestDetailPresentation";
 import { StatusBadge } from "./StatusBadge";
@@ -46,7 +46,7 @@ export function RequestConflictPanel({ labels, comparison, currentUser, disabled
   const latest = comparison.phase === "ready" ? comparison.latest : null;
   const request = latest?.request;
   const draft = input?.draft;
-  const canResume = !!request && canEditDraft(request, currentUser) && !!draft;
+  const canResume = !!latest?.permissions.canEdit && latest.request.teamId === currentUser.teamId && !!draft;
   const fields = ["title", "body"] as const;
   const differences = fields.filter(field => request && draft && request[field] !== draft[field]);
   const warning = {

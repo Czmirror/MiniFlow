@@ -827,12 +827,25 @@ components:
         createdAt:
           type: string
           format: date-time
+    RequestPermissions:
+      type: object
+      required: [canEdit, canSubmit, canApprove, canReject, canRevise, canDelete]
+      properties:
+        canEdit: { type: boolean }
+        canSubmit: { type: boolean }
+        canApprove: { type: boolean }
+        canReject: { type: boolean }
+        canRevise: { type: boolean }
+        canDelete: { type: boolean }
     RequestDetail:
       type: object
       required:
         - request
         - approvals
+        - permissions
       properties:
+        permissions:
+          $ref: "#/components/schemas/RequestPermissions"
         request:
           $ref: "#/components/schemas/Request"
         approvals:

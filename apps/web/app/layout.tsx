@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./request-detail.css";
 import "./request-conflict.css";
 
 export const metadata: Metadata = {

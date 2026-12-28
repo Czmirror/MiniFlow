@@ -3,6 +3,11 @@ import type { Status } from "./Status.js";
 import { StateConflictError } from "../errors/StateConflictError.js";
 import { Approval } from "./Approval.js";
 
+const allowedStates = {
+  edit: ["Draft"], submit: ["Draft"], revise: ["Rejected"],
+  approve: ["Pending"], reject: ["Pending"], delete: ["Draft", "Rejected"]
+} satisfies Record<string, Status[]>;
+
 /**
  * Request is kept immutable in the API layer so state transitions stay explicit
  * when persistence and HTTP concerns expand. If later endpoints add approvals or
@@ -100,7 +105,7 @@ export class Request {
    * user-editable, extend this method instead of patching route-level DTO logic.
    */
   update(input: { title?: string; body?: string; now?: Date }): Request {
-    this.assertStatus("Draft", "update is only allowed in Draft");
+    this.assertAction("edit", "update is only allowed in Draft");
 
     return new Request({
       id: this.id,
@@ -122,7 +127,7 @@ export class Request {
    * should change this transition in domain first, not in the HTTP layer.
    */
   submit(now?: Date): Request {
-    this.assertStatus("Draft", "submit is only allowed in Draft");
+    this.assertAction("submit", "submit is only allowed in Draft");
 
     return new Request({
       id: this.id,
@@ -148,7 +153,7 @@ export class Request {
     request: Request;
     approval: Approval;
   } {
-    this.assertStatus("Pending", "approve is only allowed in Pending");
+    this.assertAction("approve", "approve is only allowed in Pending");
 
     const approval = new Approval({
       id: input.approvalId,
@@ -181,7 +186,7 @@ export class Request {
     request: Request;
     approval: Approval;
   } {
-    this.assertStatus("Pending", "reject is only allowed in Pending");
+    this.assertAction("reject", "reject is only allowed in Pending");
 
     const approval = new Approval({
       id: input.approvalId,
@@ -215,7 +220,7 @@ export class Request {
    * If versioned resubmission is introduced later, this is the method to replace.
    */
   revise(input?: { now?: Date }): Request {
-    this.assertStatus("Rejected", "revise is only allowed in Rejected");
+    this.assertAction("revise", "revise is only allowed in Rejected");
 
     return new Request({
       id: this.id,
@@ -237,9 +242,7 @@ export class Request {
    * method as the domain rule for whether deletion is allowed.
    */
   delete(input?: { now?: Date }): Request {
-    if (this.status !== "Draft" && this.status !== "Rejected") {
-      throw new StateConflictError("delete is only allowed in Draft/Rejected");
-    }
+    this.assertAction("delete", "delete is only allowed in Draft/Rejected");
 
     return new Request({
       id: this.id,
@@ -292,8 +295,14 @@ export class Request {
     }
   }
 
-  private assertStatus(expected: Status, message: string): void {
-    if (this.status !== expected) {
+  /** 状態条件だけを表示と実行で共有する。操作者の資格はアプリケーション層が確認する。 */
+  allows(action: keyof typeof allowedStates): boolean {
+    const states: readonly Status[] = allowedStates[action];
+    return states.includes(this.status);
+  }
+
+  private assertAction(action: keyof typeof allowedStates, message: string): void {
+    if (!this.allows(action)) {
       throw new StateConflictError(message);
     }
   }

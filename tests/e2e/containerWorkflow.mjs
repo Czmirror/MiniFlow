@@ -63,7 +63,7 @@ async function login(role, expectedFailure = () => false) {
     if (response.status() < 400) return;
     const expected = (!authenticated && pathname === "/api/auth/me" && response.status() === 401)
       || (pathname === "/api/account" && response.request().method() === "PATCH" && response.status() === 403)
-      || (role === "outsider" && pathname.startsWith("/api/requests/") && response.status() === 403)
+      || (role === "outsider" && pathname.startsWith("/api/requests/") && response.status() === 404)
       || expectedFailure({ status: response.status(), pathname, method: response.request().method() });
     httpErrors.push({ status: response.status(), pathname, expected });
   });
@@ -163,7 +163,7 @@ try {
   await expect(outsider.page.getByText("表示できる申請はありません。", { exact: true })).toBeVisible();
   await expect(outsider.page.getByText(updatedTitle, { exact: true })).toHaveCount(0);
   const outsiderStatus = await outsider.page.evaluate(async id => (await fetch(`/api/requests/${id}`, { credentials: "include" })).status, result.requestId);
-  assert.equal(outsiderStatus, 403);
+  assert.equal(outsiderStatus, 404);
   passed("別チームの一覧非表示と詳細APIの拒否");
 
   execFileSync("docker", ["compose", "-p", "miniflow-container-e2e", "-f", "tests/integration/container.compose.yml", "restart", "api"], { cwd: root, stdio: "pipe", timeout: 30000 });
@@ -188,11 +188,12 @@ try {
   assert.deepEqual(pageErrors, []);
   // 匿名/無効化の401、権限/CSRF拒否の403、本人確認/旧パスワード/無効ユーザーの400はHTTP応答も照合する。
   assert.deepEqual(httpErrors.filter(item => !item.expected), []);
-  assert.equal(httpErrors.filter(item => item.status === 403).length, 2 + result.admin.forbiddenChecks);
+  assert.equal(httpErrors.filter(item => item.status === 403).length, 1 + result.admin.forbiddenChecks);
   assert.equal(httpErrors.filter(item => item.status === 400).length, 1 + result.account.rejectedRequests);
+  assert.equal(httpErrors.filter(item => item.status === 404).length, 1);
   assert.equal(httpErrors.filter(item => item.status === 409).length, 1);
   assert(consoleErrors.filter(message => /status of 409/.test(message)).length <= 1);
-  assert.equal(consoleErrors.filter(message => !/status of (400|401|403|409)/.test(message)).length, 0);
+  assert.equal(consoleErrors.filter(message => !/status of (400|401|403|404|409)/.test(message)).length, 0);
   assert(consoleErrors.length <= httpErrors.length);
   assert(apiResponsesChecked > 0);
   assert.deepEqual(cachePolicyFailures, []);

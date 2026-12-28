@@ -4,11 +4,12 @@ import type { components } from "../../../src/shared/api-types";
 import { afterEach, expect, expectTypeOf, it, vi } from "vitest";
 import type { RequestDto } from "../../../packages/shared/src";
 import { isVersionConflict, keepInput } from "../../../apps/web/src/lib/requestConflict";
-import { getRequest, transitionRequest, updateRequest } from "../../../apps/web/src/lib/requestApi";
+import { getRequest, getViewerDetail, transitionRequest, updateRequest } from "../../../apps/web/src/lib/requestApi";
 import { ApiError } from "../../../apps/web/src/lib/apiTransport";
 import { hasUnsavedRequest, resolveRequestEditor } from "../../../apps/web/src/lib/requestEditor";
 import { messages } from "../../../apps/web/src/lib/messages";
 
+const permissions = { canEdit: false, canSubmit: false, canApprove: false, canReject: false, canRevise: false, canDelete: false };
 const owner = { id: "owner", teamId: "team-1", role: "Applicant" as const };
 const base = "http://fixture.invalid";
 const draft: RequestDto = {
@@ -56,8 +57,20 @@ it.each([{ id: "other" }, { teamId: "other" }, { role: "Admin" }])("別タブで
   expect(calls).toEqual([base + "/auth/csrf", base + "/auth/me"]);
 });
 
+it.each([{ id: "admin", role: "Admin" }, { teamId: "other" }, { role: "Admin" }])("別の認証で取得した権限を表示しない %o", async change => {
+  vi.stubGlobal("fetch", async (url: string) => response(url.endsWith("/auth/me")
+    ? { ...owner, ...change }
+    : { request: draft, approvals: [], permissions: { ...permissions, canDelete: true } }));
+  await expect(getViewerDetail(base, draft.id, owner)).rejects.toMatchObject({ code: "CONTEXT_CHANGED" });
+});
+
 it.each([undefined, [null], [{ requestId: "other" }]])("欠落・不正な履歴は比較に使わない %o", async approvals => {
-  vi.stubGlobal("fetch", async () => response({ request: draft, approvals }));
+  vi.stubGlobal("fetch", async () => response({ request: draft, approvals, permissions }));
+  await expect(getRequest(base, draft.id)).rejects.toThrow("Invalid request detail");
+});
+
+it.each([undefined, {}, { ...permissions, canDelete: "false" }])("権限情報の欠落・型違いを拒否する %o", async value => {
+  vi.stubGlobal("fetch", async () => response({ request: draft, approvals: [], permissions: value }));
   await expect(getRequest(base, draft.id)).rejects.toThrow("Invalid request detail");
 });
 
@@ -99,7 +112,7 @@ it.each(["ja", "en"] as const)("比較中は編集・削除・決裁を送れず
   const render = (phase: string, status = "Draft") => renderToStaticMarkup(createElement(RequestConflictPanel, {
     labels, currentUser: { id: "owner", teamId: "team-1" },
     comparison: { phase, issue: "conflict", input: { draft: { title: draft.title, body: "<img>\n2台" } },
-      latest: { request: { ...draft, status, body: "3台" }, approvals: [] } }
+      latest: { permissions: { ...permissions, canEdit: status === "Draft" }, request: { ...draft, status, body: "3台" }, approvals: [] } }
   }));
   const html = render("ready");
   expect(html).toContain(labels.editLatest);

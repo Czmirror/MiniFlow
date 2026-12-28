@@ -1,7 +1,7 @@
 /** 本番HTTPの認証・role・team・所有の境界を実リクエストで検証する。保存先のみfake。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Request } from "../../../../apps/api/src/domain/request/Request";
-import { httpFixture, requestId, userIds } from "../../../support/http";
+import { httpFixture, requestId, testPassword, userIds } from "../../../support/http";
 
 let fixture: Awaited<ReturnType<typeof httpFixture>>;
 beforeEach(async () => { fixture = await httpFixture(); });
@@ -42,6 +42,11 @@ describe("HTTPのteamと管理者境界", () => {
     expect(created.statusCode).toBe(201);
     expect(created.json()).toMatchObject({ teamId: "team-2", role: "Approver" });
     expect(created.json()).not.toHaveProperty("passwordHash");
+    expect(created.body.includes(testPassword)).toBe(false);
+    const stored = fixture.users.users.get(created.json().id);
+    expect(stored?.passwordHash.startsWith("$2")).toBe(true);
+    expect(stored?.passwordHash === fixture.users.users.get(userIds.Admin)?.passwordHash).toBe(false);
+    expect(JSON.stringify(stored)?.includes(testPassword)).toBe(false);
     expect(created.json()).not.toHaveProperty("sessionVersion");
     const updated = await fixture.server.inject({ method: "PATCH", url: url(`/users/${created.json().id}`), headers, payload: { teamId: "team-3", isActive: false } });
     expect(updated.statusCode).toBe(200);
@@ -66,7 +71,12 @@ describe("HTTPのteamと管理者境界", () => {
       await fixture.server.inject({ method: "PATCH", url: url(`/requests/${requestId}`), headers, payload: { title: "changed", expectedVersion: 9 } })
     ];
     for (const action of ["submit", "approve", "reject", "revise", "delete"]) responses.push(await fixture.server.inject({ method: "POST", url: url(`/requests/${requestId}/${action}`), headers, payload: { expectedVersion: 9 } }));
-    expect(responses.map(r => r.statusCode)).toEqual(Array(7).fill(403));
+    const missing = await fixture.server.inject({ url: url("/requests/" + userIds.Admin), headers });
+    expect(missing.statusCode).toBe(404);
+    for (const response of responses) {
+      expect(response.statusCode).toBe(404);
+      expect(response.body).toBe(missing.body);
+    }
     expect(fixture.requests.writes).toHaveLength(0);
   });
 
