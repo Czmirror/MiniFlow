@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>MiniFlow 紹介トップページ 設計図</title>
+<style>
+body{font:1rem/1.55 system-ui,sans-serif;max-width:66rem;margin:2rem auto;padding:0 1rem}
+main{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem}
+article,section{border:1px solid;padding:1rem}
+section+section{margin-top:.6rem}
+.preview{min-height:7rem;display:grid;align-content:center}
+@media(max-width:650px){main{grid-template-columns:1fr}}
+</style>
+<h1>MiniFlow 紹介トップページ：配置案</h1>
+<main>
+<article>
+<h2>PC</h2>
+<section>① MiniFlow ｜ 機能・設計・開発記録 ｜ ログイン</section>
+<section>② <strong>判断に必要なことを、ひとつの画面に。</strong><br>短い説明<br>［機能を見る］　［ソースコードを見る］</section>
+<section class="preview">③ 現行アプリの申請詳細（画面例）<br>例：共同利用スペースの備品購入と設置に関する申請<br>画像取得失敗時：画面例の説明を残す</section>
+<section>④ 小さな申請にも、確かな流れを。<br>申請する人へ ｜ 判断する人へ</section>
+<section>⑤ 実装と検証の記録 ｜ GitHub</section>
+</article>
+<article>
+<h2>スマートフォン</h2>
+<section>① MiniFlow・ログイン<br>機能・設計・開発記録</section>
+<section>② 見出し、説明<br>機能・ソースの導線</section>
+<section>③ 画面例、キャプション</section>
+<section>④ 申請する人へ<br>判断する人へ</section>
+<section>⑤ 開発記録・GitHub</section>
+</article>
+</main>
+</html>
